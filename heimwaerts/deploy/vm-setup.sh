@@ -15,13 +15,15 @@
 #   GAME_DIR=heimwaerts   Ordner des Spiels im Repository; "." wenn das Repository nur das Spiel enthält
 #   SRC=/opt/hearthward-src   Ablage des Codes
 #   PORT=8473      Port des Spiels in der VM
+# Beim zweiten Lauf (Aktualisieren) genügt "bash vm-setup.sh": Ordner des
+# Spiels und Port werden aus dem ersten Lauf übernommen.
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-}"
 REPO_BRANCH="${REPO_BRANCH:-}"
-GAME_DIR="${GAME_DIR:-heimwaerts}"
+GAME_DIR="${GAME_DIR:-}"
 SRC="${SRC:-/opt/hearthward-src}"
-PORT="${PORT:-8473}"
+PORT="${PORT:-}"
 
 die() { echo "FEHLER: $*" >&2; exit 1; }
 [ -r /etc/os-release ] || die "Kein /etc/os-release gefunden."
@@ -61,7 +63,12 @@ export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o StrictHostKeyChecking=accept-n
 if [ -d "$SRC/.git" ]; then
   [ -O "$SRC" ] || die "$SRC gehört einem anderen Benutzer. Bitte als derselbe Benutzer wie beim ersten Lauf starten."
   git -C "$SRC" pull --ff-only
+  # Ohne Angabe die Lage des Spiels aus dem ersten Lauf erkennen
+  if [ -z "$GAME_DIR" ]; then
+    if [ -f "$SRC/docker-compose.yml" ] && [ ! -d "$SRC/heimwaerts" ]; then GAME_DIR="."; else GAME_DIR="heimwaerts"; fi
+  fi
 else
+  GAME_DIR="${GAME_DIR:-heimwaerts}"
   [ -n "$REPO_URL" ] || die "REPO_URL fehlt (Adresse des Repositories)."
   $SUDO mkdir -p "$SRC"
   $SUDO chown "$(id -un)": "$SRC"
@@ -74,6 +81,10 @@ else
 fi
 GAME="$SRC/$GAME_DIR"
 [ -f "$GAME/docker-compose.yml" ] || die "In $GAME liegt keine docker-compose.yml. Stimmt GAME_DIR?"
+# Ohne Angabe den Port aus dem ersten Lauf behalten, sonst 8473
+if [ -z "$PORT" ] && [ -r "$GAME/.env" ]; then PORT="$(sed -n 's/^HEIMWAERTS_PORT=\([0-9][0-9]*\)$/\1/p' "$GAME/.env" | head -1)"; fi
+PORT="${PORT:-8473}"
+[[ "$PORT" =~ ^[0-9]+$ ]] || die "PORT muss eine Zahl sein."
 
 # 3. Port prüfen, Container bauen und starten
 if ss -ltnp 2>/dev/null | grep -q ":${PORT} " && ! $SUDO docker ps --format '{{.Names}}' | grep -qx heimwaerts; then

@@ -6,13 +6,17 @@ Alle Befehle sind vollständig. Werte in spitzen Klammern musst du ersetzen. In 
 
 ## Was geprüft ist und was nicht
 
+Stand: 28.12.2026.
+
 | Teil | Stand |
 |---|---|
-| `deploy/proxmox-vm.sh` | Syntax geprüft und im Trockenlauf mit Platzhalter-Befehlen durchlaufen. **Nicht auf einem echten Proxmox-Host ausgeführt.** |
-| `deploy/vm-setup.sh` | Syntax geprüft. Container bauen, starten und prüfen ist erprobt (siehe DEPLOY.md). **Die Docker-Installation auf einer frischen Debian-VM wurde nicht ausgeführt.** |
-| Git, Reverse Proxy, DNS | Beschrieben, nicht ausgeführt. Diese Schritte hängen von deiner Umgebung ab. |
+| `deploy/proxmox-vm.sh` | Syntax geprüft. Trockenlauf und vollständiger Lauf mit Platzhalter-Befehlen für Proxmox VE 7.4, 8.2 und 9.1, einschließlich der Abbrüche (Version zu alt, Speicher, Netzwerkbrücke, Name vergeben, Fehler nach dem Anlegen). Optionen von `qm` gegen die Dokumentation von Proxmox VE 9.3 und die Versionshinweise abgeglichen. Das Debian-Image wurde wirklich geladen und seine Prüfsumme geprüft. **Nicht auf einem echten Proxmox-Host ausgeführt.** |
+| Cloud-Init-Laufwerk an `ide2` | An der Kernel-Konfiguration der Debian-Cloud-Kernel (12 und 13) geprüft: Der Treiber für das Laufwerk ist enthalten. Das gilt für den Standard-Maschinentyp, den das Skript benutzt. Mit dem Maschinentyp `q35` findet Debian 12 das Laufwerk nicht. **Nicht in einer echten VM gestartet.** |
+| `deploy/vm-setup.sh` | Vollständig ausgeführt auf frischem Debian 12 und Debian 13 mit systemd (Container als Ersatz für die VM): Docker aus der Paketquelle von Docker installiert, Variante B geholt, Container gebaut, `/healthz` antwortet `ok`, zweiter Lauf (Aktualisieren) und Browser-Test gegen den Container bestanden. **Nicht geprüft: eine echte Cloud-Init-VM (Warten auf Cloud-Init, Gast-Agent) und das Holen über SSH mit Deploy-Schlüssel.** |
+| Variante B (`git subtree split`) | In ein Probe-Repository ausgeführt: Das Spiel liegt im Wurzelordner, die Geschichte bleibt erhalten. |
+| Git-Dienst, Reverse Proxy, DNS | Beschrieben, nicht ausgeführt. Diese Schritte hängen von deiner Umgebung ab. |
 
-Deshalb: Zuerst den Trockenlauf ansehen, dann Schritt für Schritt vorgehen. Das VM-Skript legt nur Neues an. Es bricht ab, wenn Name oder Nummer schon vergeben sind, und löscht nichts.
+Deshalb: Zuerst den Trockenlauf ansehen, dann Schritt für Schritt vorgehen. Das VM-Skript legt nur Neues an. Es bricht ab, wenn Name oder Nummer schon vergeben sind, und löscht nichts. Scheitert ein Schritt nach dem Anlegen, nennt es den Befehl, der genau diese eine VM wieder entfernt.
 
 ## Überblick
 
@@ -29,10 +33,10 @@ Das Skript auf den Proxmox-Host kopieren:
 scp heimwaerts/deploy/proxmox-vm.sh root@<proxmox-host>:/root/proxmox-vm.sh
 ```
 
-Auf dem Proxmox-Host prüfen, welche Speicher und Netzwerkbrücken es gibt:
+Das Skript braucht Proxmox VE ab 7.2. Auf dem Proxmox-Host die Version prüfen und ansehen, welche Speicher VM-Platten aufnehmen und welche Netzwerkbrücken es gibt:
 
 ```bash
-pvesm status && ip -br link show type bridge
+pveversion && pvesm status --content images && ip -br link show type bridge
 ```
 
 Trockenlauf. Er zeigt jeden Befehl, legt aber nichts an:
@@ -73,7 +77,7 @@ Variante A, das ganze Repository spiegeln (einfach, behält die Geschichte):
 cd <pfad-zum-repo> && git remote add homelab <adresse-des-eigenen-repositories> && git push homelab <zweig>:main
 ```
 
-Variante B, nur das Spiel als eigenes Repository (sauberer für die Zukunft). `git subtree split` erzeugt einen Zweig, der nur den Ordner des Spiels und dessen Geschichte enthält:
+Variante B, nur das Spiel als eigenes Repository (sauberer für die Zukunft). `git subtree split` erzeugt einen Zweig, der nur den Ordner des Spiels und dessen Geschichte enthält. Dafür muss die ganze Geschichte vorliegen. Antwortet `git rev-parse --is-shallow-repository` mit `true`, vorher `git fetch --unshallow` ausführen.
 
 ```bash
 cd <pfad-zum-repo> && git subtree split --prefix=heimwaerts -b hearthward-only && git push <adresse-des-eigenen-repositories> hearthward-only:main
@@ -86,6 +90,8 @@ Braucht die VM einen Zugang zum privaten Repository, in der VM einen eigenen Sch
 ```bash
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -C hearthward-vm && cat ~/.ssh/id_ed25519.pub
 ```
+
+Als `REPO_URL` dann die SSH-Adresse des Repositories angeben. Hört der Git-Dienst nicht auf Port 22, die Form `ssh://git@<git-host>:<port>/<besitzer>/hearthward.git` benutzen. Den Schlüssel des Git-Servers übernimmt `vm-setup.sh` beim ersten Kontakt von selbst.
 
 ## 3. Spiel in der VM einrichten
 
@@ -138,7 +144,7 @@ Den Weg ins Internet (Tunnel) und den Zugriffsschutz für Testspieler beschreibt
 
 ## 5. Aktualisieren
 
-Neuen Stand ins eigene Git schieben (Schritt 2), dann in der VM dasselbe Skript noch einmal ausführen. Es holt den neuen Stand und baut den Container neu:
+Neuen Stand ins eigene Git schieben (Schritt 2), dann in der VM dasselbe Skript noch einmal ausführen. Es holt den neuen Stand und baut den Container neu. Ordner des Spiels und Port übernimmt es aus dem ersten Lauf, bei beiden Varianten:
 
 ```bash
 ssh hearth@<adresse-der-vm> 'bash /home/hearth/vm-setup.sh'
@@ -148,7 +154,7 @@ Spielstände liegen im Browser der Spieler und bleiben dabei erhalten.
 
 ## 6. Rückweg
 
-Container anhalten, ohne etwas zu löschen:
+Container anhalten, ohne etwas zu löschen (Variante A; bei Variante B heißt der Ordner `/opt/hearthward-src`):
 
 ```bash
 ssh hearth@<adresse-der-vm> 'cd /opt/hearthward-src/heimwaerts && sudo docker compose stop'
