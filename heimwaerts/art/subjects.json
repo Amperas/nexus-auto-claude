@@ -1,0 +1,20 @@
+{
+  "_hinweis": "Motivliste für tools/generate-art.mjs. Schlüssel = Bildschlüssel im Spiel, type = Stilbaustein aus style.json, aspect = Seitenverhältnis, subject = englische Motivbeschreibung.",
+  "event.intro": { "type": "scene", "aspect": "16:9", "subject": "A battered grey military carrier starship drifting out of a collapsing wormhole, hull plates torn open, emergency lights glowing amber, unfamiliar spiral galaxy in the background." },
+  "event.artifact": { "type": "scene", "aspect": "16:9", "subject": "A small survey drone hovering in front of an ancient alien artefact half buried in ice, the artefact is a smooth dark monolith with faint cyan line engravings." },
+  "event.derelict": { "type": "scene", "aspect": "16:9", "subject": "A derelict alien starship wreck tumbling slowly in orbit above a barren moon, salvage drones with small work lights approaching it." },
+  "event.ruins": { "type": "scene", "aspect": "16:9", "subject": "Vast overgrown ruins of an alien city on a dusty planet, seen from a landing shuttle ramp, two small human figures in pressure suits for scale." },
+  "event.signal": { "type": "scene", "aspect": "16:9", "subject": "A lonely relay buoy of unknown origin blinking in deep space, concentric rings of faint signal light spreading from it, the carrier starship as a tiny silhouette far away." },
+  "event.hazard": { "type": "scene", "aspect": "16:9", "subject": "The carrier starship pushing through a violent ion storm inside a dense asteroid field, lightning arcs between the rocks, shields flickering." },
+  "event.beacon": { "type": "scene", "aspect": "16:9", "subject": "A colossal ancient lighthouse structure in space, a slender spire kilometres long emitting a steady cyan beam, built by a vanished civilisation, the carrier starship small beside it." },
+  "event.gate": { "type": "scene", "aspect": "16:9", "subject": "A gigantic ring-shaped gate orbiting a black hole with a glowing accretion disc at the centre of a galaxy, the ring beginning to light up segment by segment." },
+  "event.crew": { "type": "scene", "aspect": "16:9", "subject": "Interior of a military starship mess hall, tired crew members in dark uniforms gathered around a table under warm amber light, a viewport with stars behind them." },
+  "civ.vael": { "type": "alien", "aspect": "1:1", "subject": "Envoy of a guild of interstellar traders: a slender avian-like being with iridescent feather scales, wearing layered merchant robes hung with small counting beads, gold accent colour." },
+  "civ.orrim": { "type": "alien", "aspect": "1:1", "subject": "Envoy of a silicon-based mining people: a slow, heavy being that looks like living layered rock with mineral veins and small glowing eyes, copper accent colour." },
+  "civ.thessari": { "type": "alien", "aspect": "1:1", "subject": "Envoy of a proud warrior aristocracy: a tall reptilian being with a bony crest, ornate ceremonial armour and a house sigil on the chest, red accent colour." },
+  "civ.ix": { "type": "alien", "aspect": "1:1", "subject": "Avatar of a machine intelligence: a floating cluster of polished geometric modules connected by thin light filaments, no face, blue accent colour." },
+  "civ.nuun": { "type": "alien", "aspect": "1:1", "subject": "Envoy of scholars living in gas giants: a translucent jellyfish-like being drifting inside a pressure sphere, soft bioluminescent patterns, green accent colour." },
+  "civ.kharr": { "type": "alien", "aspect": "1:1", "subject": "Speaker of an insectoid swarm: a chitinous being with many small eyes and segmented limbs, flanked by blurred shapes of others of its kind, violet accent colour." },
+  "civ.silent": { "type": "alien", "aspect": "1:1", "subject": "A watcher of an isolationist people: a tall figure wrapped completely in grey cloth and a featureless mask, standing motionless behind a pane of frosted glass, grey accent colour." },
+  "civ.ael": { "type": "alien", "aspect": "1:1", "subject": "A keeper of the heritage of the ancient builders: an old, calm being with pale luminous skin and long thin limbs, holding a small glowing beacon model, cyan accent colour." }
+}
