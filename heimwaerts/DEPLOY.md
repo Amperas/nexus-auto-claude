@@ -1,6 +1,6 @@
 # Hosting auf dem eigenen Server
 
-Diese Anleitung bringt Heimwärts als kleinen Container auf einen eigenen Docker-Host und macht es unter einer eigenen Adresse im Internet erreichbar. Alle Befehle sind vollständig und können kopiert werden. Werte in spitzen Klammern musst du ersetzen.
+Diese Anleitung bringt Hearthward als kleinen Container auf einen eigenen Docker-Host und macht es unter einer eigenen Adresse im Internet erreichbar. Ordner, Container und Einstellungen heißen aus der Anfangszeit noch `heimwaerts`. Wer dafür eine eigene VM auf Proxmox anlegen und den Code im eigenen Git halten will, findet die Schritte in [deploy/HOMELAB.md](deploy/HOMELAB.md). Alle Befehle sind vollständig und können kopiert werden. Werte in spitzen Klammern musst du ersetzen.
 
 ## Überblick
 
@@ -86,7 +86,7 @@ Erwartet: Status `Up … (healthy)`, die Antwort `ok` und `200 text/html; charse
 
 Zwei Möglichkeiten:
 
-- **Unteradresse einer vorhandenen Domain**, zum Beispiel `heimwaerts.<deine-domain>`. Dafür ist nichts weiter nötig, weiter mit dem Tunnel.
+- **Unteradresse einer vorhandenen Domain**, zum Beispiel `hearthward.<deine-domain>`. Dafür ist nichts weiter nötig, weiter mit dem Tunnel.
 - **Ganz neue Domain.** Bei einem Anbieter registrieren (oder direkt bei Cloudflare unter „Domain Registration“), dann im Cloudflare-Dashboard „Add a domain“ wählen und beim Anbieter die beiden angezeigten Cloudflare-Nameserver eintragen. Sobald die Domain als „Active“ erscheint, weiter mit dem Tunnel.
 
 ### Der Tunnel
@@ -94,7 +94,7 @@ Zwei Möglichkeiten:
 Wird der Tunnel im Cloudflare-Dashboard verwaltet (Token-Tunnel):
 
 1. Zero Trust → Networks → Tunnels → deinen Tunnel öffnen → „Public Hostname“ → „Add a public hostname“.
-2. Subdomain und Domain eintragen, zum Beispiel `heimwaerts` und `<deine-domain>`. Für eine eigene Domain ohne Unteradresse das Feld Subdomain leer lassen.
+2. Subdomain und Domain eintragen, zum Beispiel `hearthward` und `<deine-domain>`. Für eine eigene Domain ohne Unteradresse das Feld Subdomain leer lassen.
 3. Service: Type `HTTP`, URL `<ip-des-docker-hosts>:8473`. Läuft `cloudflared` selbst als Container, ist `localhost` der Tunnel-Container und nicht der Host. Dann die Heimnetz-Adresse des Docker-Hosts eintragen.
 4. Speichern. Den DNS-Eintrag legt Cloudflare selbst an.
 
@@ -102,7 +102,7 @@ Wird der Tunnel über eine lokale `config.yml` verwaltet, dort eine Regel vor de
 
 ```yaml
 ingress:
-  - hostname: heimwaerts.<deine-domain>
+  - hostname: hearthward.<deine-domain>
     service: http://<ip-des-docker-hosts>:8473
   - service: http_status:404
 ```
@@ -110,21 +110,21 @@ ingress:
 Danach den DNS-Eintrag anlegen und den Tunnel neu starten:
 
 ```bash
-cloudflared tunnel route dns <tunnel-name> heimwaerts.<deine-domain>
+cloudflared tunnel route dns <tunnel-name> hearthward.<deine-domain>
 docker restart <name-des-cloudflared-containers>
 ```
 
 ### Von außen prüfen
 
 ```bash
-curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://heimwaerts.<deine-domain>/
-curl -s https://heimwaerts.<deine-domain>/healthz
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://hearthward.<deine-domain>/
+curl -s https://hearthward.<deine-domain>/healthz
 ```
 
 Wer das Repository auf einem Rechner mit Node hat, kann das ganze Spiel gegen die öffentliche Adresse durchspielen lassen:
 
 ```bash
-cd <pfad-zum-repo>/heimwaerts && BASE_URL=https://heimwaerts.<deine-domain> npm run test:e2e
+cd <pfad-zum-repo>/heimwaerts && BASE_URL=https://hearthward.<deine-domain> npm run test:e2e
 ```
 
 Mit aktivem Zugriffsschutz (Schritt 6) scheitert dieser Test an der Anmeldeseite. Das ist dann richtig so.
@@ -134,7 +134,7 @@ Mit aktivem Zugriffsschutz (Schritt 6) scheitert dieser Test an der Anmeldeseite
 Ohne Schutz kann jeder mit der Adresse spielen. Das ist ungefährlich, weil der Server nichts speichert, aber für eine Testrunde ist eine Einladungsliste angenehmer. Cloudflare Access ist bis 50 Personen kostenlos und braucht keine Konten: Tester geben ihre E-Mail-Adresse ein und bekommen einen Einmalcode.
 
 1. Zero Trust → Access → Applications → „Add an application“ → „Self-hosted“.
-2. Name `Heimwärts`, Adresse `heimwaerts.<deine-domain>`, Sitzungsdauer zum Beispiel einen Monat.
+2. Name `Hearthward`, Adresse `hearthward.<deine-domain>`, Sitzungsdauer zum Beispiel einen Monat.
 3. Policy: Action `Allow`, Include → `Emails` → die Adressen der Tester eintragen.
 4. Als Anmeldeweg „One-time PIN“ aktiv lassen.
 

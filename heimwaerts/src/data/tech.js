@@ -20,7 +20,8 @@
 // Was eine Technologie freischaltet, steht beim Freigeschalteten selbst
 // (Module, Sektionen, Hüllenstufen, Schiffsklassen, Ausrüstung).
 
-export const TIER_COST = [0, 60, 150, 320, 600, 1000, 1600, 2500, 3800, 5600, 8000, 11000, 15000];
+// Forschungspunkte je Rang. Die Kurve bestimmt die Länge der Kampagne; `npm run balance` misst sie.
+export const TIER_COST = [0, 60, 160, 360, 750, 1400, 2500, 6000, 12000, 22000, 40000, 70000, 120000];
 export const MAX_TIER = TIER_COST.length - 1;
 
 export const BRANCHES = [

@@ -14,6 +14,11 @@ import { genSystem, starName, GALAXY_RADIUS, dist } from './galaxy.js';
 import { rnd, gain, addResearch, fight, log, fx, addItem, dockShip, pirateStrength } from './sim.js';
 import { addChar, shiftRel } from './actions.js';
 
+// Stärke der Aschenflotte am Tor. Das Endspiel verlangt eine ausgebaute Flotte:
+// Geschütze, Staffeln und Geleitschiffe zusammen, nicht nur Forschung.
+export const ASHEN_VANGUARD = 2400;
+export const ASHEN_FLAGSHIP = 4800;
+
 const between = (state, a, b) => Math.round(a + rnd(state) * (b - a));
 const T = (key, p) => [key, p];
 
@@ -251,7 +256,7 @@ export const EVENTS = {
     if (state.quest.ashen < 3) {
       // Die Aschenflotte hält das Tor: erst die Vorhut, dann das Flaggschiff
       const stage = state.quest.ashen;
-      const strength = stage === 1 ? 900 : 1600;
+      const strength = stage === 1 ? ASHEN_VANGUARD : ASHEN_FLAGSHIP;
       const attack = Math.round(derive(state).attack);
       return {
         title: T(`ev.gate.guard${stage}.title`),
@@ -397,7 +402,7 @@ export const EVENTS = {
   }),
 
   ashenHunter: (state, g, ev) => {
-    if (ev.str == null) ev.str = Math.round(350 + rnd(state) * 150);
+    if (ev.str == null) ev.str = Math.round(600 + rnd(state) * 300);
     const d = derive(state);
     const attack = Math.round(d.attack);
     return {

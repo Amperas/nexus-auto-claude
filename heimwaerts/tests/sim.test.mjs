@@ -217,13 +217,13 @@ test('Ereignisse: Leitfeuer liefert Fragmente, Tor braucht alle fünf', () => {
     assert.equal(s.quest.ashen, 1, 'ohne Bewaffnung kein Durchkommen');
     assert.equal(s.quest.won, null);
     s.ship.hull = 100;
-    for (let i = 2; i < 12; i++) s.ship.slots[i] = { m: 'weapons', lv: 10, st: 'ok', on: true, ty: 'mil', gr: 4 };
+    for (let i = 2; i < 14; i++) s.ship.slots[i] = { m: 'weapons', lv: 10, st: 'ok', on: true, ty: 'mil', gr: 4 };
+    for (const [id, x] of Object.entries(TECH)) if (x.mods.attack && !s.tech.done.includes(id)) s.tech.done.push(id);
     s.event = { kind: 'gate', star: g.gate, a: 0 };
     chooseEvent(s, g, buildEvent(s, g), 0);
     if (stage === 1) { assert.equal(s.quest.ashen, 2); s.quest.ashen = 1; for (let i = 2; i < 12; i++) s.ship.slots[i] = { m: 'weapons', lv: 1, st: 'ok', on: true, ty: 'gen', gr: 1 }; s.quest.ashen = 2; break; }
   }
-  for (let i = 2; i < 12; i++) s.ship.slots[i] = { m: 'weapons', lv: 10, st: 'ok', on: true, ty: 'mil', gr: 4 };
-  s.tech.done.push('massdriver1', 'massdriver2', 'massdriver3', 'massdriver4', 'massdriver5', 'plasma1', 'plasma2', 'plasma3');
+  for (let i = 2; i < 14; i++) s.ship.slots[i] = { m: 'weapons', lv: 10, st: 'ok', on: true, ty: 'mil', gr: 4 };
   s.ship.hull = 100;
   s.event = { kind: 'gate', star: g.gate, a: 0 };
   chooseEvent(s, g, buildEvent(s, g), 0);
@@ -496,6 +496,29 @@ test('3D-Vorbereitung: Schiffsinneres und Oberflächen sind deterministisch', ()
   assert.ok(Math.abs(heightAt(su, 12.5, -40) - heightAt(su, 13.5, -40)) < 20, 'Gelände ist stetig');
   assert.ok(su.sites.some((x) => x.kind === 'landing'));
   assert.equal(describeSurface(g, g.start, 99), null);
+});
+
+test('Wirtschaft: Der Assembler lässt Legierungen übrig, die Besatzung wächst nach', () => {
+  const s = newGame({ seed: 5 });
+  enterSystem(s, g, g.start);
+  s.event = null;
+  s.ship.hull = 100;
+  for (const sl of s.ship.slots) if (sl.m) sl.st = 'ok';
+  s.res.metal = 300; s.res.crystal = 300; s.res.parts = 0; s.res.supplies = 800;
+  s.policy.metalReserve = 0;
+  s.crew.count = 200; s.crew.morale = 70;
+  run(s, 120);
+  assert.ok(s.res.parts > 20, 'der Assembler arbeitet');
+  assert.ok(s.res.metal >= s.res.parts - 1, `Legierungen ${s.res.metal} bleiben über den Bauteilen ${s.res.parts}`);
+  assert.ok(s.crew.count > 200, 'die Besatzung erholt sich');
+  assert.ok(s.crew.count <= derive(s).berths, 'aber nie über die Quartiere hinaus');
+  // Bei Hunger wächst niemand nach
+  const hungry = newGame({ seed: 5 });
+  enterSystem(hungry, g, g.start);
+  hungry.event = null; hungry.res.supplies = 0; hungry.crew.count = 200;
+  for (const sl of hungry.ship.slots) if (sl.m === 'hydro') sl.st = 'damaged';
+  run(hungry, 20);
+  assert.ok(hungry.crew.count <= 200);
 });
 
 test('Sprachen: Deutsch und Englisch sind vollständig und stimmen überein', () => {

@@ -25,7 +25,9 @@ import { createContactsView } from './contactsView.js';
 import { createLogView } from './logView.js';
 import { CIVS } from '../data/civs.js';
 
-const SPEEDS = [0, 0.5, 2, 6]; // Spieltage pro Sekunde
+// Spieltage pro Sekunde je Stufe. Zusammen mit TIER_COST (data/tech.js) bestimmt das die
+// Dauer einer Kampagne: Der Testspieler (npm run balance) braucht 10.000 bis 15.000 Spieltage.
+const SPEEDS = [0, 0.25, 1, 4];
 const NAV = ['galaxy', 'system', 'ship', 'tech', 'crew', 'contacts', 'log'];
 
 /** Name des Spiels. Steht nur hier und in index.html / manifest.webmanifest. */

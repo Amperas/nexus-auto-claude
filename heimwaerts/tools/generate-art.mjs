@@ -73,9 +73,10 @@ async function buildJobs(style) {
     const { portraitPrompt, loadArt } = await import('../src/ui/art.js');
     void loadArt; // der Stil wird unten direkt gesetzt, ohne fetch
     const save = await readJSON(officersFile);
-    const officers = save.save?.officers || save.officers;
+    // Version 2 speichert alle Charaktere unter `chars`, Version 1 die sechs Offiziere unter `officers`
+    const officers = save.save?.chars || save.chars || save.save?.officers || save.officers;
     if (!Array.isArray(officers)) throw new Error('In der Datei wurden keine Offiziere gefunden. Bitte einen im Spiel exportierten Spielstand angeben.');
-    return officers.map((o) => ({ key: `${o.post}-${slug(o.name)}`, dir: 'assets/portraits', aspect: '4:5', prompt: portraitPrompt(o), manifest: false }));
+    return officers.map((o) => ({ key: `${o.post || 'reserve'}-${slug(o.name)}`, dir: 'assets/portraits', aspect: '4:5', prompt: portraitPrompt(o), manifest: false }));
   }
   const subjects = await readJSON(join(ROOT, 'art/subjects.json'));
   return Object.entries(subjects).filter(([k]) => !k.startsWith('_')).map(([key, s]) => {

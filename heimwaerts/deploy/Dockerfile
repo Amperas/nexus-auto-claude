@@ -1,4 +1,4 @@
-# Heimwärts als kleiner statischer Web-Container.
+# Hearthward als kleiner statischer Web-Container.
 # Bauen aus dem Ordner heimwaerts/:  docker compose up -d --build
 FROM nginxinc/nginx-unprivileged:stable-alpine
 

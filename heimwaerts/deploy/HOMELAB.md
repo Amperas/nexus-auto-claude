@@ -1,0 +1,173 @@
+# Hearthward im eigenen Homelab
+
+Diese Anleitung stellt Hearthward auf eine eigene, neue VM auf einem Proxmox-Host, legt den Code in ein eigenes Git und gibt dem Spiel eine Adresse im Heimnetz. Sie ergänzt [DEPLOY.md](../DEPLOY.md), das den Container, den Weg ins Internet und den Zugriffsschutz beschreibt.
+
+Alle Befehle sind vollständig. Werte in spitzen Klammern musst du ersetzen. In dieser Datei stehen bewusst keine Adressen eines bestimmten Heimnetzes.
+
+## Was geprüft ist und was nicht
+
+| Teil | Stand |
+|---|---|
+| `deploy/proxmox-vm.sh` | Syntax geprüft und im Trockenlauf mit Platzhalter-Befehlen durchlaufen. **Nicht auf einem echten Proxmox-Host ausgeführt.** |
+| `deploy/vm-setup.sh` | Syntax geprüft. Container bauen, starten und prüfen ist erprobt (siehe DEPLOY.md). **Die Docker-Installation auf einer frischen Debian-VM wurde nicht ausgeführt.** |
+| Git, Reverse Proxy, DNS | Beschrieben, nicht ausgeführt. Diese Schritte hängen von deiner Umgebung ab. |
+
+Deshalb: Zuerst den Trockenlauf ansehen, dann Schritt für Schritt vorgehen. Das VM-Skript legt nur Neues an. Es bricht ab, wenn Name oder Nummer schon vergeben sind, und löscht nichts.
+
+## Überblick
+
+```
+Browser im Heimnetz ──► Reverse Proxy (vorhanden) ──► neue VM „hearthward“ ──► Container (Port 8473)
+                         hearthward.<deine-domain>      Debian, Docker
+```
+
+## 1. Neue VM anlegen (auf dem Proxmox-Host)
+
+Das Skript auf den Proxmox-Host kopieren:
+
+```bash
+scp heimwaerts/deploy/proxmox-vm.sh root@<proxmox-host>:/root/proxmox-vm.sh
+```
+
+Auf dem Proxmox-Host prüfen, welche Speicher und Netzwerkbrücken es gibt:
+
+```bash
+pvesm status && ip -br link show type bridge
+```
+
+Trockenlauf. Er zeigt jeden Befehl, legt aber nichts an:
+
+```bash
+DRY_RUN=1 SSH_KEY_FILE=/root/.ssh/id_ed25519.pub STORAGE=local-lvm BRIDGE=vmbr0 bash /root/proxmox-vm.sh
+```
+
+`SSH_KEY_FILE` ist der öffentliche Schlüssel, mit dem du dich später an der VM anmeldest. Liegt er auf deinem Rechner, vorher hinüberkopieren:
+
+```bash
+scp ~/.ssh/id_ed25519.pub root@<proxmox-host>:/root/hearthward-key.pub
+```
+
+VM anlegen und starten:
+
+```bash
+SSH_KEY_FILE=/root/hearthward-key.pub STORAGE=local-lvm BRIDGE=vmbr0 bash /root/proxmox-vm.sh
+```
+
+Das Skript nimmt die nächste freie VM-Nummer, lädt das Debian-Cloud-Image, prüft dessen Prüfsumme und richtet die VM mit 2 Kernen, 2 GB Arbeitsspeicher und 12 GB Platte ein. Am Ende nennt es die MAC-Adresse der VM und den Befehl, mit dem sich genau diese VM wieder entfernen lässt.
+
+Feste Adresse statt DHCP:
+
+```bash
+SSH_KEY_FILE=/root/hearthward-key.pub IPCONFIG="ip=<adresse>/24,gw=<gateway>" bash /root/proxmox-vm.sh
+```
+
+Empfehlung: DHCP lassen und der VM im Router über ihre MAC-Adresse eine feste Adresse zuweisen.
+
+## 2. Code ins eigene Git legen
+
+Im eigenen Git-Dienst (zum Beispiel Gitea) ein leeres, privates Repository `hearthward` anlegen. Dann auf dem Rechner mit dem Code:
+
+Variante A, das ganze Repository spiegeln (einfach, behält die Geschichte):
+
+```bash
+cd <pfad-zum-repo> && git remote add homelab <adresse-des-eigenen-repositories> && git push homelab <zweig>:main
+```
+
+Variante B, nur das Spiel als eigenes Repository (sauberer für die Zukunft). `git subtree split` erzeugt einen Zweig, der nur den Ordner des Spiels und dessen Geschichte enthält:
+
+```bash
+cd <pfad-zum-repo> && git subtree split --prefix=heimwaerts -b hearthward-only && git push <adresse-des-eigenen-repositories> hearthward-only:main
+```
+
+Bei Variante B liegt das Spiel im Wurzelordner des neuen Repositories. In Schritt 3 dann `GAME_DIR=.` setzen.
+
+Braucht die VM einen Zugang zum privaten Repository, in der VM einen eigenen Schlüssel erzeugen und dessen öffentlichen Teil im Git-Dienst als Deploy-Schlüssel (nur lesen) für dieses eine Repository eintragen:
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -C hearthward-vm && cat ~/.ssh/id_ed25519.pub
+```
+
+## 3. Spiel in der VM einrichten
+
+Skript in die VM kopieren:
+
+```bash
+scp heimwaerts/deploy/vm-setup.sh hearth@<adresse-der-vm>:/home/hearth/vm-setup.sh
+```
+
+In der VM ausführen. Variante A (Spiel liegt im Ordner `heimwaerts`):
+
+```bash
+ssh hearth@<adresse-der-vm> 'REPO_URL=<adresse-des-eigenen-repositories> bash /home/hearth/vm-setup.sh'
+```
+
+Variante B (Repository enthält nur das Spiel):
+
+```bash
+ssh hearth@<adresse-der-vm> 'REPO_URL=<adresse-des-eigenen-repositories> GAME_DIR=. bash /home/hearth/vm-setup.sh'
+```
+
+Das Skript installiert Docker, holt den Code nach `/opt/hearthward-src`, baut den Container und wartet, bis er antwortet. Am Ende nennt es die Adresse. Prüfen:
+
+```bash
+curl -s http://<adresse-der-vm>:8473/healthz
+```
+
+Die Antwort ist `ok`.
+
+## 4. Adresse im Heimnetz
+
+Das Spiel soll unter einem Namen wie `hearthward.<deine-domain>` erreichbar sein. Dafür braucht es zwei Dinge:
+
+1. **Namensauflösung.** Der Name muss im Heimnetz auf den Reverse Proxy zeigen. Gibt es schon einen Platzhalter-Eintrag für alle Unteradressen der Domain, ist nichts zu tun. Sonst im DNS des Routers einen Eintrag für `hearthward.<deine-domain>` auf die Adresse des Reverse Proxy setzen.
+2. **Eintrag im Reverse Proxy.** Ein neuer Host für `hearthward.<deine-domain>`, der an `http://<adresse-der-vm>:8473` weiterleitet, mit dem vorhandenen Zertifikat der Domain. Im Nginx Proxy Manager: „Proxy Hosts“ → „Add Proxy Host“, Domain eintragen, Schema `http`, Ziel und Port wie oben, unter „SSL“ das Zertifikat wählen und „Force SSL“ einschalten.
+
+Bestehende Einträge bleiben unberührt. Prüfen von einem Rechner im Heimnetz:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://hearthward.<deine-domain>/ && curl -s https://hearthward.<deine-domain>/healthz
+```
+
+Erwartet: `200` und `ok`. Danach der Browser-Test gegen die neue Adresse:
+
+```bash
+cd <pfad-zum-repo>/heimwaerts && BASE_URL=https://hearthward.<deine-domain> npm run test:e2e
+```
+
+Den Weg ins Internet (Tunnel) und den Zugriffsschutz für Testspieler beschreibt [DEPLOY.md](../DEPLOY.md), Abschnitte 5 und 6. Solange dort nichts eingerichtet ist, bleibt das Spiel im Heimnetz.
+
+## 5. Aktualisieren
+
+Neuen Stand ins eigene Git schieben (Schritt 2), dann in der VM dasselbe Skript noch einmal ausführen. Es holt den neuen Stand und baut den Container neu:
+
+```bash
+ssh hearth@<adresse-der-vm> 'bash /home/hearth/vm-setup.sh'
+```
+
+Spielstände liegen im Browser der Spieler und bleiben dabei erhalten.
+
+## 6. Rückweg
+
+Container anhalten, ohne etwas zu löschen:
+
+```bash
+ssh hearth@<adresse-der-vm> 'cd /opt/hearthward-src/heimwaerts && sudo docker compose stop'
+```
+
+VM anhalten (auf dem Proxmox-Host, `<nummer>` aus der Ausgabe von Schritt 1):
+
+```bash
+qm shutdown <nummer>
+```
+
+VM endgültig entfernen. Das löscht nur diese eine VM samt ihrer Platte:
+
+```bash
+qm stop <nummer> && qm destroy <nummer> --purge
+```
+
+Danach den Eintrag im Reverse Proxy und gegebenenfalls den DNS-Eintrag wieder entfernen.
+
+## Später: Umzug auf einen externen Server
+
+Der Container ist derselbe. Auf dem neuen Server genügt `vm-setup.sh` (Debian) oder die Schritte aus DEPLOY.md. Danach zeigt die Domain auf den neuen Server statt auf das Homelab. Spielstände ziehen nicht mit um, weil sie an der Adresse im Browser hängen: Bleibt die Adresse gleich, bleiben sie erhalten. Ändert sie sich, vorher im Spiel exportieren und danach importieren.

@@ -217,7 +217,7 @@ export default {
   'ui.ship.switchOn': 'Switch production on',
   'ui.ship.switchOff': 'Switch production off',
   'ui.ship.reserve': 'Alloy reserve',
-  'ui.ship.reserveHint': 'The assembler only uses alloys above this amount, so building material is left over.',
+  'ui.ship.reserveHint': 'The assembler only uses alloys above this amount, and only while fewer components than alloys are in storage. That way building material is left over.',
   'ui.ship.dismantle': 'Dismantle (50% recovered)',
   'ui.ship.dismantleAsk': 'Really dismantle “{name}”? Half the build cost is returned, the upgrade levels are lost.',
   'ui.ship.jobs': 'Build projects ({run} of {all} at a time)',

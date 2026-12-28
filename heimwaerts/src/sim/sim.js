@@ -17,6 +17,7 @@ import { mulberry32, hash32 } from '../core/rng.js';
 import { checkObjectives } from './quest.js';
 
 export const STEP = 0.05; // Tage pro Simulationsschritt
+export const CREW_GROWTH = 0.08; // Menschen, die pro Tag nachwachsen (mal Medizin-Bonus)
 
 export function rnd(state) {
   state.rc = (state.rc | 0) + 1;
@@ -196,6 +197,12 @@ export function step(state, g, dt) {
     state.crew.count = Math.max(40, state.crew.count - state.crew.count * 0.002 * dt);
     if (!state.starving) { state.starving = true; log(state, 'log.starving', null, 'bad'); }
   } else if (state.starving && R.supplies > 20) state.starving = false;
+  // Die Besatzung wächst langsam nach (Geburten, geweckte Kälteschläfer), solange
+  // Versorgung, Moral und freie Quartiere es erlauben. So bleibt kein Spielstand
+  // nach schweren Verlusten dauerhaft verloren.
+  if (!state.starving && state.crew.morale >= 50 && d.aboard < d.berths) {
+    state.crew.count += Math.min(CREW_GROWTH * (1 + 0.1 * (d.fx.heal + d.m.heal)) * dt, d.berths - d.aboard);
+  }
 
   // Abbau im aktuellen System
   if (!state.ship.travel && state.mining.length) {
@@ -225,10 +232,13 @@ export function step(state, g, dt) {
     }
   }
 
-  // Assembler: 2 Legierungen + 1 Kristall → 1 Bauteil, oberhalb der Reserve
+  // Assembler: 2 Legierungen + 1 Kristall → 1 Bauteil. Er arbeitet nur oberhalb der
+  // Reserve und nur, solange weniger Bauteile als Legierungen im Lager sind. So bleibt
+  // von beidem etwas übrig, ohne dass man die Reserve ständig nachstellen muss.
   if (d.assemble > 0) {
     const spare = Math.max(0, R.metal - (state.policy.metalReserve || 0));
-    const n = Math.min(d.assemble * dt, spare / 2, R.crystal, Math.max(0, state.cap - R.parts));
+    const gap = Math.max(0, R.metal - R.parts);
+    const n = Math.min(d.assemble * dt, spare / 2, gap / 3, R.crystal, Math.max(0, state.cap - R.parts));
     if (n > 0) { R.metal -= n * 2; R.crystal -= n; R.parts += n; }
   }
 

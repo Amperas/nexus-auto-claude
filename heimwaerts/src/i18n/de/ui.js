@@ -218,7 +218,7 @@ export default {
   'ui.ship.switchOn': 'Produktion einschalten',
   'ui.ship.switchOff': 'Produktion abschalten',
   'ui.ship.reserve': 'Legierungsreserve',
-  'ui.ship.reserveHint': 'Der Assembler verbraucht nur Legierungen oberhalb dieser Menge, damit Baumaterial übrig bleibt.',
+  'ui.ship.reserveHint': 'Der Assembler verbraucht nur Legierungen oberhalb dieser Menge und nur, solange weniger Bauteile als Legierungen im Lager sind. So bleibt Baumaterial übrig.',
   'ui.ship.dismantle': 'Demontieren (50 % Rückgewinnung)',
   'ui.ship.dismantleAsk': '„{name}“ wirklich demontieren? Die Hälfte der Baukosten kommt zurück, die Ausbaustufen gehen verloren.',
   'ui.ship.jobs': 'Bauvorhaben ({run} von {all} gleichzeitig)',

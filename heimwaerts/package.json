@@ -8,6 +8,7 @@
     "start": "python3 -m http.server 8080",
     "test": "node --test",
     "test:e2e": "node tests/e2e/browser.mjs",
-    "art": "node tools/generate-art.mjs"
+    "art": "node tools/generate-art.mjs",
+    "balance": "node tools/autoplay.mjs"
   }
 }

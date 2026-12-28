@@ -1,4 +1,4 @@
-# Heimwärts – Start:   docker compose up -d --build
+# Hearthward – Start:   docker compose up -d --build
 # Der Port lässt sich über eine .env-Datei neben dieser Datei ändern:
 #   HEIMWAERTS_PORT=8473
 #   HEIMWAERTS_BIND=127.0.0.1     (nur lokal erreichbar, wenn der Tunnel auf demselben Host läuft)
