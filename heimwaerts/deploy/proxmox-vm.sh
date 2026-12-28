@@ -4,22 +4,28 @@
 # nicht angefasst: Das Skript bricht ab, wenn die VM-Nummer oder der Name
 # schon vergeben ist, und es löscht nichts.
 #
-# STAND: Dieses Skript wurde nur mit Platzhalter-Befehlen im Trockenlauf
-# geprüft (DRY_RUN=1), nicht auf einem echten Proxmox-Host. Die Optionen von
-# qm sind gegen die Dokumentation von Proxmox VE 9.3 abgeglichen. Bitte
-# zuerst den Trockenlauf ansehen.
+# STAND: Auf einem echten Host mit Proxmox VE 9.3 ausgeführt (Trockenlauf und
+# echter Lauf), für 7.x und 8.x nur mit Platzhalter-Befehlen geprüft. Siehe
+# die Tabelle „Was geprüft ist und was nicht“ in HOMELAB.md. Bitte zuerst den
+# Trockenlauf ansehen.
 #
 # Voraussetzung: Proxmox VE ab 7.2 (import-from). Die Option --ciupgrade
 # gibt es erst ab 8.0; auf 7.x lässt das Skript sie weg.
 #
 # Aufruf auf dem Proxmox-Host als root:
 #
-#   DRY_RUN=1 SSH_KEY_FILE=/root/.ssh/id_ed25519.pub bash proxmox-vm.sh     # nur anzeigen
-#   SSH_KEY_FILE=/root/.ssh/id_ed25519.pub bash proxmox-vm.sh               # anlegen
+#   DRY_RUN=1 SSH_KEY_FILE=/root/hearthward-key.pub bash proxmox-vm.sh     # nur anzeigen
+#   SSH_KEY_FILE=/root/hearthward-key.pub bash proxmox-vm.sh               # anlegen
+#
+# SSH_KEY_FILE ist der öffentliche Schlüssel des Rechners, von dem aus du dich
+# später an der VM anmeldest (vorher auf den Host kopieren), NICHT der eigene
+# Schlüssel des Proxmox-Hosts unter /root/.ssh.
 #
 # Einstellungen (alle optional außer SSH_KEY_FILE):
 #   VM_NAME=hearthward      Name der VM
-#   VMID=                   leer = nächste freie Nummer des Clusters
+#   VMID=                   leer = nächste freie Nummer des Clusters. Bei mehreren
+#                           Proxmox-Hosts ohne Cluster besser selbst eine Nummer
+#                           wählen, die auf keinem der Hosts vergeben ist.
 #   STORAGE=local-lvm       Speicher für die Festplatte der VM
 #   BRIDGE=vmbr0            Netzwerkbrücke
 #   CORES=2  MEMORY=2048    Kerne, Arbeitsspeicher in MB
@@ -46,6 +52,7 @@ DRY_RUN="${DRY_RUN:-0}"
 
 die() { echo "FEHLER: $*" >&2; exit 1; }
 run() { echo "+ $*"; if [ "$DRY_RUN" != "1" ]; then "$@"; fi; }
+case "$DRY_RUN" in 0|1) ;; *) die "DRY_RUN muss 0 oder 1 sein." ;; esac
 
 case "$DEBIAN" in
   bookworm) DEB_NUM=12 ;;
@@ -57,7 +64,7 @@ BASE_URL="https://cloud.debian.org/images/cloud/${DEBIAN}/latest"
 
 for tool in qm pvesh pvesm pveversion wget sha512sum; do command -v "$tool" >/dev/null || die "$tool fehlt. Läuft das Skript auf dem Proxmox-Host?"; done
 [ "$(id -u)" = "0" ] || die "Bitte als root ausführen."
-[ -n "$SSH_KEY_FILE" ] && [ -r "$SSH_KEY_FILE" ] || die "SSH_KEY_FILE muss auf einen lesbaren öffentlichen Schlüssel zeigen (z. B. /root/.ssh/id_ed25519.pub)."
+[ -n "$SSH_KEY_FILE" ] && [ -r "$SSH_KEY_FILE" ] || die "SSH_KEY_FILE muss auf einen lesbaren öffentlichen Schlüssel zeigen (z. B. /root/hearthward-key.pub)."
 grep -qE '^(ssh-|ecdsa-|sk-)' "$SSH_KEY_FILE" || die "$SSH_KEY_FILE sieht nicht nach einem öffentlichen SSH-Schlüssel aus."
 [[ "$VM_NAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*$ ]] || die "VM_NAME darf nur Buchstaben, Ziffern und Bindestriche enthalten."
 
@@ -101,7 +108,7 @@ created=0
 on_exit() {
   local rc=$?
   if [ "$rc" != "0" ] && [ "$created" = "1" ]; then
-    echo "ABBRUCH: Die VM $VMID ist nur zum Teil eingerichtet. Rückweg (löscht nur diese eine VM): qm destroy $VMID --purge" >&2
+    echo "ABBRUCH: Die VM $VMID ist nur zum Teil eingerichtet. Rückweg, nur auf dem Host $(hostname) ausführen (löscht nur diese eine VM): qm destroy $VMID --purge" >&2
   fi
 }
 trap on_exit EXIT
@@ -125,6 +132,6 @@ Die VM $VM_NAME (Nummer $VMID) startet jetzt. Der erste Start dauert ein bis zwe
   Bei DHCP findest du die Adresse der VM in der Geräteliste deines Routers unter dieser MAC.
 Weiter geht es in der VM mit deploy/vm-setup.sh (siehe deploy/HOMELAB.md):
   ssh ${CI_USER}@<adresse-der-vm>
-Rückweg, falls die VM nicht gebraucht wird (löscht nur diese eine VM):
+Rückweg, falls die VM nicht gebraucht wird (nur auf dem Host $(hostname) ausführen, löscht nur diese eine VM):
   qm stop $VMID && qm destroy $VMID --purge
 EOF

@@ -10,11 +10,12 @@ Stand: 28.12.2026.
 
 | Teil | Stand |
 |---|---|
-| `deploy/proxmox-vm.sh` | Syntax geprüft. Trockenlauf und vollständiger Lauf mit Platzhalter-Befehlen für Proxmox VE 7.4, 8.2 und 9.1, einschließlich der Abbrüche (Version zu alt, Speicher, Netzwerkbrücke, Name vergeben, Fehler nach dem Anlegen). Optionen von `qm` gegen die Dokumentation von Proxmox VE 9.3 und die Versionshinweise abgeglichen. Das Debian-Image wurde wirklich geladen und seine Prüfsumme geprüft. **Nicht auf einem echten Proxmox-Host ausgeführt.** |
-| Cloud-Init-Laufwerk an `ide2` | An der Kernel-Konfiguration der Debian-Cloud-Kernel (12 und 13) geprüft: Der Treiber für das Laufwerk ist enthalten. Das gilt für den Standard-Maschinentyp, den das Skript benutzt. Mit dem Maschinentyp `q35` findet Debian 12 das Laufwerk nicht. **Nicht in einer echten VM gestartet.** |
-| `deploy/vm-setup.sh` | Vollständig ausgeführt auf frischem Debian 12 und Debian 13 mit systemd (Container als Ersatz für die VM): Docker aus der Paketquelle von Docker installiert, Variante B geholt, Container gebaut, `/healthz` antwortet `ok`, zweiter Lauf (Aktualisieren) und Browser-Test gegen den Container bestanden. **Nicht geprüft: eine echte Cloud-Init-VM (Warten auf Cloud-Init, Gast-Agent) und das Holen über SSH mit Deploy-Schlüssel.** |
-| Variante B (`git subtree split`) | In ein Probe-Repository ausgeführt: Das Spiel liegt im Wurzelordner, die Geschichte bleibt erhalten. |
-| Git-Dienst, Reverse Proxy, DNS | Beschrieben, nicht ausgeführt. Diese Schritte hängen von deiner Umgebung ab. |
+| `deploy/proxmox-vm.sh` | **Auf einem echten Proxmox-Host ausgeführt (Proxmox VE 9.3.1, Speicher vom Typ LVM-Thin):** Trockenlauf und echter Lauf mit fester `VMID`. Image geladen, Prüfsumme geprüft, VM angelegt, Platte auf 12 GB vergrößert, VM gestartet. Kein Befehl von `qm`, `pvesh` oder `pvesm` musste geändert werden. Davor: Trockenlauf und vollständiger Lauf mit Platzhalter-Befehlen für Proxmox VE 7.4, 8.2 und 9.1 einschließlich der Abbrüche. **Nicht auf echten Hosts mit 7.x oder 8.x ausgeführt, nicht mit anderen Speichertypen (ZFS, Verzeichnis), nicht mit `DEBIAN=trixie` und nicht mit fester Adresse über `IPCONFIG`.** |
+| Cloud-Init-Laufwerk an `ide2` | **In einer echten VM gestartet (Debian 12, Standard-Maschinentyp):** Die VM findet das Laufwerk, übernimmt Benutzer und SSH-Schlüssel, bezieht ihre Adresse per DHCP und vergrößert das Dateisystem auf die volle Platte. Mit dem Maschinentyp `q35` findet Debian 12 das Laufwerk nicht (an der Kernel-Konfiguration geprüft, nicht ausprobiert). |
+| `deploy/vm-setup.sh` | **In der echten Cloud-Init-VM ausgeführt (Debian 12):** Warten auf Cloud-Init, Docker aus der Paketquelle von Docker, Variante B über SSH mit Deploy-Schlüssel (nur lesen) von einem Gitea auf einem eigenen SSH-Port geholt, Container gebaut, `/healthz` antwortet `ok`, der Gast-Agent antwortet dem Proxmox-Host. Zweiter Lauf (Aktualisieren) ohne Angaben ebenfalls in der VM ausgeführt. Davor vollständig auf frischem Debian 12 und 13 im Container. **Nicht in einer echten VM geprüft: Debian 13, Variante A und die Wiederholung von `apt-get update` bei belegter Paketsperre.** |
+| Variante B (`git subtree split`) | **Ausgeführt:** in ein privates Repository eines Gitea geschoben. Das Spiel liegt im Wurzelordner, die Geschichte bleibt erhalten. |
+| Git-Dienst, Reverse Proxy, DNS | **Ausgeführt mit Gitea, Nginx Proxy Manager und Pi-hole:** privates Repository, Deploy-Schlüssel, neuer Proxy-Host mit vorhandenem Zertifikat, lokaler DNS-Eintrag. `https://hearthward.<deine-domain>/healthz` antwortet `ok`, der Browser-Test gegen diese Adresse ist bestanden (Desktop und Handy). Andere Git-Dienste, Reverse Proxys und DNS-Dienste sind nur beschrieben. |
+| Weg ins Internet (Tunnel) | Nicht eingerichtet und nicht geprüft. Siehe DEPLOY.md. |
 
 Deshalb: Zuerst den Trockenlauf ansehen, dann Schritt für Schritt vorgehen. Das VM-Skript legt nur Neues an. Es bricht ab, wenn Name oder Nummer schon vergeben sind, und löscht nichts. Scheitert ein Schritt nach dem Anlegen, nennt es den Befehl, der genau diese eine VM wieder entfernt.
 
@@ -39,16 +40,16 @@ Das Skript braucht Proxmox VE ab 7.2. Auf dem Proxmox-Host die Version prüfen u
 pveversion && pvesm status --content images && ip -br link show type bridge
 ```
 
+`SSH_KEY_FILE` ist der öffentliche Schlüssel, mit dem du dich später von deinem Rechner aus an der VM anmeldest. Zuerst auf den Proxmox-Host kopieren. Nimm den Schlüssel, mit dem du dich auch sonst im Heimnetz anmeldest, und nicht den eigenen Schlüssel des Proxmox-Hosts unter `/root/.ssh`: Mit dem käme nur der Host selbst in die VM.
+
+```bash
+scp ~/.ssh/<dein-schluessel>.pub root@<proxmox-host>:/root/hearthward-key.pub
+```
+
 Trockenlauf. Er zeigt jeden Befehl, legt aber nichts an:
 
 ```bash
-DRY_RUN=1 SSH_KEY_FILE=/root/.ssh/id_ed25519.pub STORAGE=local-lvm BRIDGE=vmbr0 bash /root/proxmox-vm.sh
-```
-
-`SSH_KEY_FILE` ist der öffentliche Schlüssel, mit dem du dich später an der VM anmeldest. Liegt er auf deinem Rechner, vorher hinüberkopieren:
-
-```bash
-scp ~/.ssh/id_ed25519.pub root@<proxmox-host>:/root/hearthward-key.pub
+DRY_RUN=1 SSH_KEY_FILE=/root/hearthward-key.pub STORAGE=local-lvm BRIDGE=vmbr0 bash /root/proxmox-vm.sh
 ```
 
 VM anlegen und starten:
@@ -57,7 +58,9 @@ VM anlegen und starten:
 SSH_KEY_FILE=/root/hearthward-key.pub STORAGE=local-lvm BRIDGE=vmbr0 bash /root/proxmox-vm.sh
 ```
 
-Das Skript nimmt die nächste freie VM-Nummer, lädt das Debian-Cloud-Image, prüft dessen Prüfsumme und richtet die VM mit 2 Kernen, 2 GB Arbeitsspeicher und 12 GB Platte ein. Am Ende nennt es die MAC-Adresse der VM und den Befehl, mit dem sich genau diese VM wieder entfernen lässt.
+Das Skript nimmt die nächste freie VM-Nummer des Hosts, lädt das Debian-Cloud-Image, prüft dessen Prüfsumme und richtet die VM mit 2 Kernen, 2 GB Arbeitsspeicher und 12 GB Platte ein. Am Ende nennt es die MAC-Adresse der VM und den Befehl, mit dem sich genau diese VM wieder entfernen lässt.
+
+Gibt es mehrere Proxmox-Hosts ohne gemeinsamen Cluster, die Nummer besser selbst wählen (`VMID=<nummer>` vor den Aufruf setzen, im Trockenlauf und im echten Lauf): eine Nummer, die auf keinem der Hosts vergeben ist. Sonst trägt die neue VM dieselbe Nummer wie eine fremde VM auf einem anderen Host, und ein Rückweg-Befehl auf dem falschen Host träfe die falsche VM.
 
 Feste Adresse statt DHCP:
 
@@ -91,7 +94,7 @@ Braucht die VM einen Zugang zum privaten Repository, in der VM einen eigenen Sch
 ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -C hearthward-vm && cat ~/.ssh/id_ed25519.pub
 ```
 
-Als `REPO_URL` dann die SSH-Adresse des Repositories angeben. Hört der Git-Dienst nicht auf Port 22, die Form `ssh://git@<git-host>:<port>/<besitzer>/hearthward.git` benutzen. Den Schlüssel des Git-Servers übernimmt `vm-setup.sh` beim ersten Kontakt von selbst.
+Als `REPO_URL` dann die SSH-Adresse des Repositories angeben, und zwar die des Git-Dienstes selbst: Ein Name, der auf den Reverse Proxy zeigt, leitet nur die Webseite weiter, nicht SSH. Hört der Git-Dienst nicht auf Port 22, die Form `ssh://git@<git-host>:<port>/<besitzer>/hearthward.git` benutzen. Den Schlüssel des Git-Servers übernimmt `vm-setup.sh` beim ersten Kontakt von selbst.
 
 ## 3. Spiel in der VM einrichten
 
@@ -119,14 +122,23 @@ Das Skript installiert Docker, holt den Code nach `/opt/hearthward-src`, baut de
 curl -s http://<adresse-der-vm>:8473/healthz
 ```
 
-Die Antwort ist `ok`.
+Die Antwort ist `ok`. Der Browser-Test läuft erst über die HTTPS-Adresse aus Schritt 4: Direkt über `http://<adresse-der-vm>:8473` meldet er Fehler, auch wenn das Spiel in Ordnung ist.
 
 ## 4. Adresse im Heimnetz
 
 Das Spiel soll unter einem Namen wie `hearthward.<deine-domain>` erreichbar sein. Dafür braucht es zwei Dinge:
 
-1. **Namensauflösung.** Der Name muss im Heimnetz auf den Reverse Proxy zeigen. Gibt es schon einen Platzhalter-Eintrag für alle Unteradressen der Domain, ist nichts zu tun. Sonst im DNS des Routers einen Eintrag für `hearthward.<deine-domain>` auf die Adresse des Reverse Proxy setzen.
+1. **Namensauflösung.** Der Name muss im Heimnetz auf den Reverse Proxy zeigen. Gibt es schon einen Platzhalter-Eintrag für alle Unteradressen der Domain, ist nichts zu tun. Sonst im DNS-Dienst des Heimnetzes (Router oder zum Beispiel Pi-hole) einen Eintrag für `hearthward.<deine-domain>` auf die Adresse des Reverse Proxy setzen.
 2. **Eintrag im Reverse Proxy.** Ein neuer Host für `hearthward.<deine-domain>`, der an `http://<adresse-der-vm>:8473` weiterleitet, mit dem vorhandenen Zertifikat der Domain. Im Nginx Proxy Manager: „Proxy Hosts“ → „Add Proxy Host“, Domain eintragen, Schema `http`, Ziel und Port wie oben, unter „SSL“ das Zertifikat wählen und „Force SSL“ einschalten.
+
+Steht vor dem Reverse Proxy eine zentrale Anmeldung (zum Beispiel Authelia über `auth_request`), landet auch der neue Host dahinter: `/healthz` antwortet dann mit `302` statt `ok`, und der Browser-Test sieht die Anmeldeseite. Soll das Spiel im Heimnetz ohne Anmeldung laufen, nur diesen einen Host ausnehmen. Im Nginx Proxy Manager unter „Advanced“:
+
+```nginx
+location / {
+    auth_request off;
+    include conf.d/include/proxy.conf;
+}
+```
 
 Bestehende Einträge bleiben unberührt. Prüfen von einem Rechner im Heimnetz:
 
@@ -134,7 +146,13 @@ Bestehende Einträge bleiben unberührt. Prüfen von einem Rechner im Heimnetz:
 curl -s -o /dev/null -w '%{http_code}\n' https://hearthward.<deine-domain>/ && curl -s https://hearthward.<deine-domain>/healthz
 ```
 
-Erwartet: `200` und `ok`. Danach der Browser-Test gegen die neue Adresse:
+Erwartet: `200` und `ok`. Danach der Browser-Test gegen die neue Adresse. Er braucht Playwright mit Chromium; beides steht nicht in `package.json` und wird einmalig ohne Eintrag dort installiert:
+
+```bash
+cd <pfad-zum-repo>/heimwaerts && npm install --no-save playwright && npx playwright install chromium
+```
+
+Dann der Test:
 
 ```bash
 cd <pfad-zum-repo>/heimwaerts && BASE_URL=https://hearthward.<deine-domain> npm run test:e2e
@@ -154,10 +172,16 @@ Spielstände liegen im Browser der Spieler und bleiben dabei erhalten.
 
 ## 6. Rückweg
 
-Container anhalten, ohne etwas zu löschen (Variante A; bei Variante B heißt der Ordner `/opt/hearthward-src`):
+Container anhalten, ohne etwas zu löschen. Variante A:
 
 ```bash
 ssh hearth@<adresse-der-vm> 'cd /opt/hearthward-src/heimwaerts && sudo docker compose stop'
+```
+
+Variante B:
+
+```bash
+ssh hearth@<adresse-der-vm> 'cd /opt/hearthward-src && sudo docker compose stop'
 ```
 
 VM anhalten (auf dem Proxmox-Host, `<nummer>` aus der Ausgabe von Schritt 1):
@@ -166,7 +190,7 @@ VM anhalten (auf dem Proxmox-Host, `<nummer>` aus der Ausgabe von Schritt 1):
 qm shutdown <nummer>
 ```
 
-VM endgültig entfernen. Das löscht nur diese eine VM samt ihrer Platte:
+VM endgültig entfernen. Das löscht nur diese eine VM samt ihrer Platte. Nur auf dem Proxmox-Host ausführen, auf dem die VM liegt:
 
 ```bash
 qm stop <nummer> && qm destroy <nummer> --purge

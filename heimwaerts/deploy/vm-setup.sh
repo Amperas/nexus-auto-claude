@@ -30,8 +30,10 @@ die() { echo "FEHLER: $*" >&2; exit 1; }
 . /etc/os-release
 [ "${ID:-}" = "debian" ] || die "Dieses Skript ist für Debian gedacht (gefunden: ${ID:-unbekannt})."
 SUDO=""; [ "$(id -u)" = "0" ] || SUDO="sudo"
-# apt wartet bis zu fünf Minuten auf die Paketsperre, statt abzubrechen.
+# "apt-get install" wartet bis zu fünf Minuten auf die Paketsperre. Für
+# "apt-get update" gilt diese Wartezeit nicht, daher apt_update mit Wiederholung.
 APT="$SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300"
+apt_update() { local i; for i in $(seq 1 30); do if $APT update; then return 0; fi; sleep 10; done; die "apt-get update ist nach 30 Versuchen gescheitert."; }
 
 # 0. Beim ersten Start einer Cloud-Init-VM laufen noch Paket-Updates.
 # Erst weitermachen, wenn Cloud-Init fertig ist.
@@ -42,13 +44,13 @@ fi
 
 # 1. Docker aus der Paketquelle von Docker
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
-  $APT update
+  apt_update
   $APT install -y ca-certificates curl git
   $SUDO install -m 0755 -d /etc/apt/keyrings
   $SUDO curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
   $SUDO chmod a+r /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian ${VERSION_CODENAME} stable" | $SUDO tee /etc/apt/sources.list.d/docker.list >/dev/null
-  $APT update
+  apt_update
   $APT install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin qemu-guest-agent
   $SUDO systemctl enable --now docker
   $SUDO systemctl start qemu-guest-agent || true
