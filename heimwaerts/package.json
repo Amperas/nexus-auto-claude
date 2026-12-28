@@ -1,9 +1,9 @@
 {
   "name": "heimwaerts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Heimwärts – Weltraum-Aufbaustrategie im Browser. Kein Build-Schritt, keine Abhängigkeiten.",
+  "description": "Hearthward – Weltraum-Aufbauspiel im Browser (Arbeitsordner heimwaerts/)",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node --test",

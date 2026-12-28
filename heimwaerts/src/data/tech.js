@@ -1,70 +1,218 @@
 // Technologiebaum.
 //
-//   branch  Zweig (Zeile im Baum)      tier  Stufe 1–6 (Spalte, bestimmt die Kosten)
-//   req     Voraussetzungen            mods  additive Boni, z. B. range: 0.25 = +25 %
-//   flags   schaltet Fähigkeiten frei  frags benötigte Leitfeuer-Fragmente
+// Der Baum besteht aus LINIEN mit mehreren Entwicklungsstufen. Aus jeder
+// Linie entstehen Knoten `<linie><stufe>`, z. B. coil1 … coil5. Jede Stufe
+// setzt die vorherige voraus und kostet nach ihrem Rang (TIER_COST).
 //
-// Welche Module oder Hüllenstufen eine Technologie freischaltet, steht bei
-// den Modulen selbst (`tech` in data/modules.js).
+//   [id, zweig, rang, stufen, wirkung, optionen]
+//
+//   wirkung    additive Boni pro Stufe, z. B. { range: 0.12 } = +12 %.
+//              Ein Array gibt jeder Stufe eigene Werte.
+//   optionen   step   Rangabstand zwischen den Stufen (Standard 2)
+//              tiers  Ränge der Stufen einzeln
+//              req    Voraussetzungen der ersten Stufe (Knoten-IDs)
+//              flags  { stufe: [fähigkeiten] }
+//              frags  nötige Leitfeuer-Fragmente (Zahl oder Array je Stufe)
+//              need   Bedingung aus der Kampagne (z. B. 'ashen')
+//
+// Namen: Sprachdateien, `tech.<linie>` und `tech.<linie>.desc`. Die
+// Beschreibung der Wirkung entsteht automatisch aus `wirkung` und `flags`.
+// Was eine Technologie freischaltet, steht beim Freigeschalteten selbst
+// (Module, Sektionen, Hüllenstufen, Schiffsklassen, Ausrüstung).
 
-export const TIER_COST = [0, 60, 150, 320, 600, 1000, 1600];
+export const TIER_COST = [0, 60, 150, 320, 600, 1000, 1600, 2500, 3800, 5600, 8000, 11000, 15000];
+export const MAX_TIER = TIER_COST.length - 1;
 
 export const BRANCHES = [
-  { id: 'drive', name: 'Antrieb', color: '#5fd4e6' },
-  { id: 'weapons', name: 'Waffen', color: '#ef5d4f' },
-  { id: 'defense', name: 'Verteidigung', color: '#7aa2ff' },
-  { id: 'mining', name: 'Ressourcenabbau', color: '#b08968' },
-  { id: 'industry', name: 'Industrie & Ausbau', color: '#f2a93b' },
-  { id: 'science', name: 'Wissenschaft & Leben', color: '#8fd67c' },
+  { id: 'drive', color: '#5fd4e6' },
+  { id: 'weapons', color: '#ef5d4f' },
+  { id: 'defense', color: '#7aa2ff' },
+  { id: 'flight', color: '#6fe0c8' },
+  { id: 'mining', color: '#b08968' },
+  { id: 'industry', color: '#f2a93b' },
+  { id: 'structure', color: '#c9d3e0' },
+  { id: 'science', color: '#8fd67c' },
+  { id: 'probe', color: '#9fb4ff' },
+  { id: 'medicine', color: '#ff8fb0' },
+  { id: 'cyber', color: '#c06bd6' },
+  { id: 'xeno', color: '#e0c27a' },
 ];
 
-export const TECH = {
-  // Antrieb
-  d1: { name: 'Spulen-Rekalibrierung', branch: 'drive', tier: 1, req: [], mods: { range: 0.25 }, desc: 'Sprungreichweite +25 %.' },
-  d2: { name: 'Deuterium-Einspritzung', branch: 'drive', tier: 2, req: ['d1'], mods: { fuelCost: -0.25 }, desc: 'Sprünge verbrauchen 25 % weniger Deuterium.' },
-  d3: { name: 'Krümmungsfeld Mk II', branch: 'drive', tier: 3, req: ['d2'], mods: { range: 0.4, speed: 0.5 }, desc: 'Reichweite +40 %, Reisegeschwindigkeit +50 %.' },
-  d4: { name: 'Gravitationslotsung', branch: 'drive', tier: 4, req: ['d3'], mods: { range: 0.6 }, desc: 'Reichweite +60 %. Die Lücken zwischen den Spiralarmen werden passierbar.' },
-  d5: { name: 'Transit-Resonanz', branch: 'drive', tier: 5, req: ['d4'], mods: { range: 1.0, speed: 0.5 }, desc: 'Reichweite +100 %, Reisegeschwindigkeit +50 %.' },
-  d6: { name: 'Wurmloch-Stabilisierung', branch: 'drive', tier: 6, req: ['d5'], frags: 5, flags: ['gateKey'], desc: 'Hält ein Wurmloch lange genug offen, um ein Schiff dieser Größe hindurchzubringen. Benötigt alle fünf Leitfeuer-Fragmente.' },
+// Boni, die als feste Zahl gelten (alle anderen sind Prozentwerte).
+export const MOD_FLAT = new Set(['armor', 'dronesFlat', 'jobsFlat', 'docksFlat', 'berths', 'robotsFlat', 'probesFlat', 'moraleTarget', 'diplomacy', 'fuelTrickle', 'heal']);
 
-  // Waffen
-  w1: { name: 'Massenbeschleuniger', branch: 'weapons', tier: 1, req: [], desc: 'Schaltet die Waffenbatterie frei.' },
-  w2: { name: 'Jägerstaffeln', branch: 'weapons', tier: 2, req: ['w1'], desc: 'Schaltet den Jägerhangar frei.' },
-  w3: { name: 'Plasmalanzen', branch: 'weapons', tier: 3, req: ['w1'], mods: { attack: 0.4 }, desc: 'Angriffsstärke +40 %.' },
-  w4: { name: 'Zielverbund-KI', branch: 'weapons', tier: 4, req: ['w2', 'w3'], mods: { attack: 0.3 }, desc: 'ARGOS koordiniert alle Geschütze. Angriffsstärke +30 %.' },
-  w5: { name: 'Antimaterie-Torpedos', branch: 'weapons', tier: 5, req: ['w4'], mods: { attack: 0.6 }, desc: 'Angriffsstärke +60 %.' },
+const LINES = [
+  // ----- Antrieb -----
+  ['coil', 'drive', 1, 5, { range: 0.12 }, { step: 1 }],
+  ['inject', 'drive', 2, 4, { fuelCost: -0.1 }, { req: ['coil1'] }],
+  ['warp', 'drive', 3, 5, { range: 0.15, speed: 0.15 }, { step: 1, req: ['coil2'] }],
+  ['bussard', 'drive', 2, 3, { fuelTrickle: 0.4 }, {}],
+  ['inertia', 'drive', 4, 3, { speed: 0.2, evade: 0.08 }, { req: ['warp1'] }],
+  ['grav', 'drive', 5, 3, { range: 0.25 }, { req: ['warp2'] }],
+  ['microjump', 'drive', 7, 2, { evade: 0.15 }, { req: ['inertia2'] }],
+  ['transit', 'drive', 8, 3, { range: 0.3, speed: 0.25 }, { step: 1, req: ['grav2'] }],
+  ['wormhole', 'drive', 11, 1, {}, { req: ['transit3'], flags: { 1: ['gateKey'] }, frags: 5 }],
 
-  // Verteidigung
-  v1: { name: 'Ablativpanzerung', branch: 'defense', tier: 1, req: [], mods: { defense: 0.2, armor: 6 }, desc: 'Grundschutz der Hülle, Verteidigung +20 %.' },
-  v2: { name: 'Deflektorschilde', branch: 'defense', tier: 2, req: ['v1'], desc: 'Schaltet den Schildgenerator frei.' },
-  v3: { name: 'Nahbereichsabwehr', branch: 'defense', tier: 3, req: ['v1'], mods: { defense: 0.3 }, desc: 'Verteidigung +30 %.' },
-  v4: { name: 'Regenerative Hülle', branch: 'defense', tier: 4, req: ['v3'], mods: { repair: 1.5 }, desc: 'Die Hülle repariert sich deutlich schneller selbst.' },
-  v5: { name: 'Phasenschilde', branch: 'defense', tier: 5, req: ['v2', 'v4'], mods: { defense: 0.6 }, desc: 'Verteidigung +60 %.' },
+  // ----- Waffen -----
+  ['massdriver', 'weapons', 1, 5, { attack: 0.08 }, {}],
+  ['plasma', 'weapons', 3, 5, { attack: 0.1 }, { step: 1, req: ['massdriver1'] }],
+  ['targeting', 'weapons', 4, 4, { attack: 0.1 }, { req: ['massdriver2'] }],
+  ['ecm', 'weapons', 4, 3, { defense: 0.05, evade: 0.06 }, { req: ['massdriver1'] }],
+  ['torpedo', 'weapons', 5, 4, { attack: 0.12 }, { req: ['plasma2'] }],
+  ['boarding', 'weapons', 5, 2, { salvage: 0.25 }, { step: 3, req: ['massdriver2'] }],
+  ['rail', 'weapons', 6, 3, { attack: 0.1 }, { req: ['massdriver3'] }],
+  ['beam', 'weapons', 9, 3, { attack: 0.18 }, { step: 1, req: ['plasma5'] }],
 
-  // Ressourcenabbau
-  m1: { name: 'Schwarm-Protokolle', branch: 'mining', tier: 1, req: [], mods: { mining: 0.25 }, desc: 'Drohnen bauen 25 % schneller ab.' },
-  m2: { name: 'Tiefenscan', branch: 'mining', tier: 2, req: ['m1'], flags: ['deepScan'], desc: 'Erkundungen finden auch verborgene Vorkommen.' },
-  m3: { name: 'Gasriesen-Skimmer', branch: 'mining', tier: 3, req: ['m1'], mods: { gasMining: 0.6 }, desc: 'Rohgas-Abbau +60 %.' },
-  m4: { name: 'Resonanzbohrer', branch: 'mining', tier: 4, req: ['m2'], mods: { crystalMining: 0.6, mining: 0.15 }, desc: 'Kristall-Abbau +60 %, sonstiger Abbau +15 %.' },
-  m5: { name: 'Exotenfallen', branch: 'mining', tier: 5, req: ['m4'], flags: ['exoticMining'], desc: 'Drohnen können Exotenmaterie fördern.' },
+  // ----- Verteidigung -----
+  ['ablative', 'defense', 1, 5, { armor: 4, defense: 0.05 }, {}],
+  ['deflector', 'defense', 2, 5, { defense: 0.1 }, { req: ['ablative1'] }],
+  ['bulkhead', 'defense', 2, 3, { dmgControl: 0.2 }, { step: 3 }],
+  ['pdc', 'defense', 3, 4, { defense: 0.08 }, { req: ['ablative2'] }],
+  ['regen', 'defense', 4, 4, { repair: 0.5 }, { req: ['ablative2'] }],
+  ['stealth', 'defense', 5, 3, { stealth: 0.15 }, { req: ['bulkhead1'] }],
+  ['phase', 'defense', 8, 3, { defense: 0.2 }, { step: 1, req: ['deflector3'] }],
+  ['citadel', 'defense', 9, 2, { armor: 12 }, { req: ['ablative5'] }],
 
-  // Industrie & Ausbau
-  i1: { name: 'Raffinerie-Katalyse', branch: 'industry', tier: 1, req: [], mods: { refine: 0.3 }, desc: 'Raffinerien arbeiten 30 % schneller.' },
-  i2: { name: 'Präzisionsdruck', branch: 'industry', tier: 1, req: [], mods: { assemble: 0.3 }, desc: 'Assembler fertigen 30 % schneller.' },
-  i3: { name: 'Strukturerweiterung I', branch: 'industry', tier: 2, req: ['i2'], desc: 'Erlaubt den Ausbau zum Geschwaderträger (20 Modulplätze).' },
-  i4: { name: 'Robotik', branch: 'industry', tier: 2, req: ['i2'], desc: 'Schaltet das Roboterlabor frei.' },
-  i5: { name: 'Strukturerweiterung II', branch: 'industry', tier: 3, req: ['i3'], desc: 'Erlaubt den Ausbau zum Flottenträger (28 Modulplätze).' },
-  i6: { name: 'Nanofertigung', branch: 'industry', tier: 4, req: ['i4'], mods: { build: 0.5 }, desc: 'Bauvorhaben 50 % schneller.' },
-  i7: { name: 'Strukturerweiterung III', branch: 'industry', tier: 4, req: ['i5'], desc: 'Erlaubt den Ausbau zum Schlachtträger (38 Modulplätze).' },
-  i8: { name: 'Strukturerweiterung IV', branch: 'industry', tier: 5, req: ['i7', 'i6'], desc: 'Erlaubt den Ausbau zum Archenschiff (50 Modulplätze).' },
+  // ----- Flugbetrieb -----
+  ['fighters', 'flight', 3, 5, { fighter: 0.12 }, { req: ['bayflight1', 'massdriver1'] }],
+  ['shuttle', 'flight', 3, 3, { survey: 0.1 }, { req: ['bayflight1'] }],
+  ['catapult', 'flight', 4, 3, { fighter: 0.08 }, { req: ['fighters1'] }],
+  ['cap', 'flight', 4, 3, { defense: 0.08 }, { req: ['fighters1'] }],
+  ['recovery', 'flight', 5, 2, { salvage: 0.2 }, { step: 3, req: ['shuttle1'] }],
+  ['pilotai', 'flight', 6, 3, { fighter: 0.1, casualty: -0.05 }, { req: ['fighters2'] }],
+  ['bomber', 'flight', 6, 3, { fighter: 0.08 }, { req: ['fighters2'] }],
+  ['escort', 'flight', 6, 3, { escort: 0.05 }, { req: ['shipyard1'] }],
+  ['carriercmd', 'flight', 7, 3, { escort: 0.15 }, { req: ['escort1'] }],
 
-  // Wissenschaft & Leben
-  s1: { name: 'Laborvernetzung', branch: 'science', tier: 1, req: [], mods: { research: 0.2 }, desc: 'Forschung +20 %.' },
-  s2: { name: 'Feldmedizin', branch: 'science', tier: 1, req: [], mods: { moraleTarget: 8 }, desc: 'Bessere Versorgung Verwundeter. Moral +8.' },
-  s3: { name: 'Xenolinguistik', branch: 'science', tier: 2, req: ['s1'], flags: ['xenoLing'], mods: { diplomacy: 10 }, desc: 'ARGOS lernt fremde Sprachen. Erstkontakte verlaufen besser.' },
-  s4: { name: 'Xeno-Archäologie', branch: 'science', tier: 3, req: ['s3'], mods: { artifact: 0.25 }, desc: 'Schaltet das Xeno-Archiv frei. Artefakte bringen 25 % mehr.' },
-  s5: { name: 'KI-Kern-Erweiterung', branch: 'science', tier: 4, req: ['s4'], mods: { research: 0.35 }, desc: 'ARGOS erhält zusätzliche Rechenkerne. Forschung +35 %.' },
-  s6: { name: 'Erbauer-Kartografie', branch: 'science', tier: 5, req: ['s4'], flags: ['beaconMap'], desc: 'Entschlüsselt die Sternkarten der Erbauer. Alle Leitfeuer erscheinen auf der Karte.' },
-};
+  // ----- Ressourcenabbau -----
+  ['swarm', 'mining', 1, 5, { mining: 0.1 }, {}],
+  ['deepscan', 'mining', 2, 1, {}, { req: ['swarm1'], flags: { 1: ['deepScan'] } }],
+  ['skimmer', 'mining', 2, 4, { gasMining: 0.25 }, { req: ['swarm1'] }],
+  ['dronebay', 'mining', 2, 3, { dronesFlat: 2 }, { step: 3 }],
+  ['prospect', 'mining', 3, 3, { survey: 0.2 }, { req: ['deepscan1'] }],
+  ['drill', 'mining', 3, 4, { crystalMining: 0.25 }, { req: ['swarm2'] }],
+  ['corebore', 'mining', 3, 4, { oreMining: 0.25 }, { req: ['swarm2'] }],
+  ['hauler', 'mining', 4, 3, { mining: 0.06, cap: 0.05 }, { req: ['swarm2'] }],
+  ['bio', 'mining', 4, 2, { suppliesMining: 0.4 }, { step: 3 }],
+  ['exotrap', 'mining', 6, 3, { exoticMining: 0.3 }, { req: ['drill2'], flags: { 1: ['exoticMining'] } }],
+
+  // ----- Industrie -----
+  ['catalysis', 'industry', 1, 5, { refine: 0.15 }, {}],
+  ['print', 'industry', 1, 5, { assemble: 0.15 }, {}],
+  ['logistics', 'industry', 2, 4, { cap: 0.15 }, {}],
+  ['fusion', 'industry', 2, 4, { energy: 0.1 }, {}],
+  ['nano', 'industry', 3, 4, { build: 0.15 }, { req: ['print2'] }],
+  ['recycling', 'industry', 3, 3, { upkeep: -0.06, buildCost: -0.03 }, {}],
+  ['alloys', 'industry', 4, 3, { buildCost: -0.05 }, { req: ['catalysis2'] }],
+  ['autofab', 'industry', 5, 3, { jobsFlat: 1 }, { req: ['nano1'] }],
+  ['antimatter', 'industry', 8, 2, { energy: 0.1 }, { req: ['fusion3'] }],
+
+  // ----- Struktur & Ausbau -----
+  ['frame', 'structure', 2, 7, {}, { tiers: [2, 3, 5, 6, 8, 9, 11], req: ['print1'] }],
+  ['bayind', 'structure', 2, 1, {}, {}],
+  ['baysci', 'structure', 2, 1, {}, {}],
+  ['baymed', 'structure', 3, 1, {}, {}],
+  ['bayflight', 'structure', 3, 1, {}, {}],
+  ['baymil', 'structure', 3, 1, {}, {}],
+  ['slotgrade', 'structure', 3, 3, {}, { tiers: [3, 6, 9] }],
+  ['habitat', 'structure', 3, 3, { berths: 120 }, {}],
+  ['docking', 'structure', 4, 4, [{}, { docksFlat: 1 }, { docksFlat: 1 }, { docksFlat: 1 }], { req: ['bayflight1'] }],
+  ['integrity', 'structure', 4, 3, { armor: 3, repair: 0.25 }, {}],
+  ['synergy', 'structure', 5, 3, { bayBonus: 0.1 }, { req: ['slotgrade1'] }],
+  ['shipyard', 'structure', 5, 3, { yardSpeed: 0.25 }, { req: ['bayind1', 'docking1'] }],
+
+  // ----- Wissenschaft -----
+  ['network', 'science', 1, 5, { research: 0.1 }, {}],
+  ['xenoling', 'science', 2, 3, { diplomacy: 6 }, { req: ['network1'], flags: { 1: ['xenoLing'] } }],
+  ['archive', 'science', 2, 2, { research: 0.05 }, { step: 3 }],
+  ['xenoarch', 'science', 3, 4, { artifact: 0.15 }, { req: ['xenoling1'] }],
+  ['theory', 'science', 3, 4, { research: 0.08 }, { req: ['network1'] }],
+  ['aicore', 'science', 4, 4, { research: 0.12 }, { req: ['network2'] }],
+  ['sim', 'science', 4, 3, { xp: 0.2 }, { req: ['network2'] }],
+  ['observatory', 'science', 5, 3, { survey: 0.15 }, { req: ['baysci1'] }],
+  ['carto', 'science', 6, 1, {}, { req: ['xenoarch2'], flags: { 1: ['beaconMap'] } }],
+
+  // ----- Sonden & Erkundung -----
+  ['probe', 'probe', 1, 5, { probeRange: 0.25 }, {}],
+  ['sensortech', 'probe', 1, 4, { survey: 0.15 }, {}],
+  ['probedrive', 'probe', 2, 4, { probeSpeed: 0.3 }, { req: ['probe1'] }],
+  ['probesense', 'probe', 3, 3, { survey: 0.1 }, { req: ['probe1'], flags: { 2: ['probeDeep'] } }],
+  ['magazine', 'probe', 3, 3, { probesFlat: 2 }, { req: ['probe1'] }],
+  ['longscan', 'probe', 3, 3, {}, { req: ['sensortech1'], flags: { 1: ['longScan'], 2: ['anomScan'], 3: ['threatScan'] } }],
+  ['relay', 'probe', 4, 3, { probeRange: 0.3 }, { req: ['probe2'] }],
+  ['astro', 'probe', 4, 3, { fuelCost: -0.05, speed: 0.1 }, { req: ['sensortech2'] }],
+  ['scoutdrone', 'probe', 5, 2, { survey: 0.25 }, { step: 3, req: ['probesense1'] }],
+
+  // ----- Medizin -----
+  ['fieldmed', 'medicine', 1, 4, { moraleTarget: 3, heal: 0.2 }, {}],
+  ['psych', 'medicine', 2, 3, { moraleTarget: 4 }, {}],
+  ['nutri', 'medicine', 2, 3, { suppliesProd: 0.15 }, {}],
+  ['trauma', 'medicine', 3, 3, { casualty: -0.2 }, { req: ['fieldmed1'] }],
+  ['epidem', 'medicine', 3, 2, { moraleTarget: 2, heal: 0.2 }, { step: 3, req: ['fieldmed1'] }],
+  ['cryo', 'medicine', 4, 3, { upkeep: -0.06 }, { req: ['baymed1'] }],
+  ['gene', 'medicine', 5, 3, { crewNeed: -0.03 }, { req: ['baymed1', 'fieldmed2'] }],
+  ['neuro', 'medicine', 5, 2, { xp: 0.1 }, { req: ['trauma1'] }],
+  ['xenomed', 'medicine', 6, 2, { guestMul: 0.15, diplomacy: 4 }, { req: ['xenoling2'] }],
+  ['longevity', 'medicine', 8, 2, { heal: 0.5, moraleTarget: 3 }, { req: ['gene2'] }],
+
+  // ----- Kybernetik & Robotik -----
+  ['robotics', 'cyber', 2, 5, { robots: 0.15 }, { req: ['print1'] }],
+  ['exo', 'cyber', 3, 3, { crewNeed: -0.04 }, { req: ['robotics1'] }],
+  ['repairbots', 'cyber', 4, 3, { repair: 0.5 }, { req: ['robotics1'] }],
+  ['autodoc', 'cyber', 4, 2, { heal: 0.4 }, { step: 3, req: ['robotics2'] }],
+  ['prosthetics', 'cyber', 4, 2, { casualty: -0.15 }, { step: 3, req: ['fieldmed2'] }],
+  ['implants', 'cyber', 5, 4, { xp: 0.1 }, { req: ['neuro1', 'baymed1'], flags: { 2: ['implant2'], 4: ['implant3'] } }],
+  ['swarmai', 'cyber', 5, 3, { mining: 0.05, build: 0.05 }, { req: ['robotics2'] }],
+  ['link', 'cyber', 6, 3, { production: 0.03 }, { req: ['implants1'] }],
+  ['android', 'cyber', 7, 3, { robotsFlat: 40 }, { req: ['robotics3'] }],
+
+  // ----- Xenotechnik & Diplomatie -----
+  ['protocol', 'xeno', 2, 4, { diplomacy: 5 }, { req: ['xenoling1'] }],
+  ['tradelaw', 'xeno', 3, 3, { trade: 0.15 }, { req: ['protocol1'] }],
+  ['culture', 'xeno', 3, 3, { moraleTarget: 3, diplomacy: 3 }, { req: ['protocol1'] }],
+  ['embassy', 'xeno', 4, 2, { diplomacy: 3 }, { step: 3, req: ['protocol1'] }],
+  ['builder', 'xeno', 4, 4, { research: 0.08, range: 0.08 }, { frags: [1, 2, 3, 4] }],
+  ['integration', 'xeno', 5, 3, { guestMul: 0.2 }, { req: ['protocol2'] }],
+  ['alientech', 'xeno', 5, 3, { artifact: 0.15, salvage: 0.1 }, { req: ['xenoarch1'] }],
+  ['exotech', 'xeno', 7, 3, { energy: 0.08, attack: 0.06 }, { req: ['exotrap1'] }],
+  ['ashen', 'xeno', 10, 3, { attack: 0.15, defense: 0.15 }, { step: 1, need: 'ashen' }],
+];
+
+export const TECH = {};
+export const TECH_LINES = {};
+
+for (const [line, branch, tier, stages, mods, o] of LINES) {
+  TECH_LINES[line] = { id: line, branch, stages, nodes: [] };
+  for (let s = 1; s <= stages; s++) {
+    const id = `${line}${s}`;
+    const t = Math.min(MAX_TIER, o.tiers ? o.tiers[s - 1] : tier + (s - 1) * (o.step || 2));
+    TECH[id] = {
+      id, line, stage: s, stages, branch, tier: t,
+      req: s === 1 ? [...(o.req || [])] : [`${line}${s - 1}`],
+      mods: Array.isArray(mods) ? mods[s - 1] || {} : mods,
+      flags: (o.flags && o.flags[s]) || [],
+      frags: Array.isArray(o.frags) ? o.frags[s - 1] : o.frags || 0,
+      need: o.need || null,
+    };
+    TECH_LINES[line].nodes.push(id);
+  }
+}
 
 export const techCost = (id) => TIER_COST[TECH[id].tier];
+
+// Spielstände der ersten Version kannten 35 Technologien mit anderen IDs.
+export const TECH_V1 = {
+  d1: 'coil1', d2: 'inject1', d3: 'warp1', d4: 'grav1', d5: 'transit1', d6: 'wormhole1',
+  w1: 'massdriver1', w2: 'fighters1', w3: 'plasma1', w4: 'targeting1', w5: 'torpedo1',
+  v1: 'ablative1', v2: 'deflector1', v3: 'pdc1', v4: 'regen1', v5: 'phase1',
+  m1: 'swarm1', m2: 'deepscan1', m3: 'skimmer1', m4: 'drill1', m5: 'exotrap1',
+  i1: 'catalysis1', i2: 'print1', i3: 'frame1', i4: 'robotics1', i5: 'frame2', i6: 'nano1', i7: 'frame3', i8: 'frame4',
+  s1: 'network1', s2: 'fieldmed1', s3: 'xenoling1', s4: 'xenoarch1', s5: 'aicore1', s6: 'carto1',
+};
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+/** Name einer Technologie als übersetzbarer Wert (siehe core/i18n.js). */
+export const techName = (id) => {
+  const t = TECH[id];
+  return t.stages > 1 ? ['tech.fmt', { name: `@tech.${t.line}`, n: ROMAN[t.stage - 1] }] : `@tech.${t.line}`;
+};

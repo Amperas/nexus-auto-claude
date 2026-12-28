@@ -2,6 +2,7 @@
 // gesetzt, nie als HTML.
 
 import { RES } from '../data/resources.js';
+import { t, num, num1, getLang } from '../i18n/index.js';
 
 /** h('div.klasse#id', {onclick, title, ...}, ...kinder) */
 export function h(sel, props, ...kids) {
@@ -32,14 +33,16 @@ export function h(sel, props, ...kids) {
   return el;
 }
 
-export const fmt = (n) => Math.floor(n).toLocaleString('de-DE');
-export const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-export const pct = (n) => `${Math.round(n * 100)} %`;
+export const fmt = num;
+export const fmt1 = num1;
+/** Prozentwert in der Schreibweise der Sprache (Deutsch mit Leerzeichen). */
+export const pct = (n) => `${Math.round(n * 100)}${getLang() === 'de' ? ' %' : '%'}`;
 
 const START_DATE = Date.UTC(2387, 2, 14);
 export function dateText(day) {
   const d = new Date(START_DATE + Math.floor(day) * 86400000);
-  return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`;
+  const dd = String(d.getUTCDate()).padStart(2, '0'), mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return getLang() === 'de' ? `${dd}.${mm}.${d.getUTCFullYear()}` : `${d.getUTCFullYear()}-${mm}-${dd}`;
 }
 
 const P = (d, extra = '') => `<path d="${d}" ${extra}/>`;
@@ -79,6 +82,25 @@ const ICONS = {
   weapons: P('M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0') + P('M12 2v6M12 16v6M2 12h6M16 12h6'),
   fighters: P('M12 3l2 8 7 5v2l-7-2-.5 3 2 1.5V22l-3.5-1L8.5 22v-1.5l2-1.5-.5-3-7 2v-2l7-5z'),
   shields: P('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'),
+  academy: P('M3 9l9-5 9 5-9 5zM7 11.5V16c0 1.5 2.5 3 5 3s5-1.5 5-3v-4.5M21 9v6'),
+  embassy: P('M4 20h16M6 20V10M10 20V10M14 20V10M18 20V10M3 10l9-6 9 6z'),
+  amreactor: P('M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0') + P('M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'fill="currentColor"') + P('M12 2v3M12 19v3M2 12h3M19 12h3'),
+  cryobay: P('M8 3h8v18H8zM8 8h8M10 12h4M12 12v6'),
+  recdeck: P('M12 21V11M12 11c0-4-3-7-7-7 0 4 3 7 7 7zM12 11c0-4 3-7 7-7 0 4-3 7-7 7zM5 21h14'),
+  shipyard: P('M3 20h18M5 20V8h14v12M5 8l7-4 7 4M9 20v-6h6v6M9 12h6'),
+  observatory: P('M4 20h16M7 20a5 5 0 0 1 10 0M12 15V9M8 4l8 4-2 3-8-4z'),
+  probebay: P('M12 3l3 6v6l-3 2-3-2V9zM9 15l-3 4M15 15l3 4M12 17v4'),
+  probe: P('M12 3l3 6v6l-3 2-3-2V9zM9 15l-3 4M15 15l3 4M12 17v4'),
+  cyberlab: P('M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M6 6h12v12H6z') + P('M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'),
+  genlab: P('M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9M9 6h6M9 18h6M10 12h4'),
+  bombers: P('M12 3l2 6 8 5v3l-8-2v3l2 2v1H8v-1l2-2v-3l-8 2v-3l8-5z'),
+  shuttles: P('M4 15l3-7h8l5 5v2zM4 15v3h16v-3M8 18v2M16 18v2M9 8v4h6'),
+  dock: P('M3 12h5M16 12h5M8 8v8M16 8v8M8 10h8M8 14h8'),
+  torpedo: P('M3 12h12l5-3v6l-5-3M6 9l-2-3M6 15l-2 3M9 12v0'),
+  railgun: P('M2 10h20M2 14h20M5 10v4M10 10v4M15 10v4M20 8v8'),
+  pdc: P('M12 20v-6M8 20h8M12 14l-5-8M12 14l5-8M12 14V5M6 5h2M11 4h2M16 5h2'),
+  robot: P('M7 9h10v8H7zM12 9V6M10 13h.01M14 13h.01M4 12v3M20 12v3M9 17v3M15 17v3', 'stroke-width="1.8"'),
+  flag: P('M5 21V4M5 4h11l-2 4 2 4H5'),
   // Anomalien
   artifact: P('M12 2l5 8-5 12-5-12zM7 10h10'),
   derelict: P('M3 15l5-6h6l-2 3 5-1 4 3-6 3H6zM15 5l2 2M19 4v3'),
@@ -98,8 +120,8 @@ export const icon = (name, size = 20, cls = '') => h(`span.ico${cls ? '.' + cls 
 /** Kosten als farbige Marken; rot, was nicht bezahlbar ist. */
 export function costChips(cost, state) {
   return h('span.cost', Object.entries(cost || {}).map(([k, v]) =>
-    h('span.chip', { class: state && (state.res[k] || 0) < v ? 'lack' : '', title: RES[k].name },
-      h('i.dot', { style: { background: RES[k].color } }), `${fmt(v)} ${RES[k].name}`)));
+    h('span.chip', { class: state && (state.res[k] || 0) < v ? 'lack' : '', title: t(`res.${k}`) },
+      h('i.dot', { style: { background: RES[k].color } }), `${fmt(v)} ${t(`res.${k}`)}`)));
 }
 
 export function bar(value, max, cls = '') {
@@ -110,4 +132,10 @@ export function bar(value, max, cls = '') {
 export function button(label, onclick, opts = {}) {
   return h(`button.btn${opts.cls ? '.' + opts.cls : ''}`, { type: 'button', onclick, disabled: !!opts.disabled, title: opts.title || '' },
     opts.icon ? icon(opts.icon, 16) : null, label);
+}
+
+/** Ersetzt den Inhalt eines Elements; null, false und verschachtelte Listen sind erlaubt. */
+export function fill(el, ...kids) {
+  el.replaceChildren(...kids.flat(3).filter((k) => k != null && k !== false && k !== ''));
+  return el;
 }

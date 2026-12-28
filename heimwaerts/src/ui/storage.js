@@ -9,6 +9,7 @@
 
 const SAVE_KEY = 'heimwaerts.save.v1';
 const PORTRAIT_KEY = 'heimwaerts.portraits.v1';
+const LANG_KEY = 'hearthward.lang';
 const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 export function loadLocal() {
@@ -21,6 +22,15 @@ export function saveLocal(str) {
 
 export function clearLocal() {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* nichts zu tun */ }
+}
+
+/** Gewählte Sprache (bleibt über Spielstände hinweg erhalten). */
+export function loadLang() {
+  try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; }
+}
+
+export function saveLang(id) {
+  try { localStorage.setItem(LANG_KEY, id); } catch { /* dann gilt die Browsersprache */ }
 }
 
 let portraitCache = null;
@@ -50,13 +60,13 @@ export function replacePortraits(obj) {
 
 /** Verkleinert ein hochgeladenes Bild auf Porträtformat (384 × 480, JPEG). */
 export async function fileToPortrait(file) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('Bitte eine Bilddatei wählen (PNG, JPEG oder WebP).');
+  if (!file || !/^image\//.test(file.type)) throw Object.assign(new Error('err.imageType'), { key: 'err.imageType' });
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Das Bild konnte nicht gelesen werden.'));
+      el.onerror = () => reject(Object.assign(new Error('err.imageRead'), { key: 'err.imageRead' }));
       el.src = url;
     });
     const W = 384, H = 480;

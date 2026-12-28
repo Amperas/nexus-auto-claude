@@ -2,16 +2,12 @@
 // einheitlichen Stil, bis eigene (z. B. KI-generierte) Bilder hochgeladen
 // werden. Alle Parameter sind Indizes in feste Paletten.
 
-import { PORTRAIT_RANGES, RANKS } from '../data/crew.js';
+import { PORTRAIT_RANGES } from '../data/crew.js';
 
 const SKIN = ['#f6d7c3', '#eec1a2', '#dba882', '#c68d65', '#a9714b', '#87563a', '#6b4230', '#4e3022'];
 const HAIR = ['#1c1a1d', '#3a2a20', '#5b3a22', '#8a5a2b', '#b8862f', '#d9c28a', '#9a9aa0', '#a8382e'];
 const EYES = ['#5b3a22', '#2f5d7a', '#3f7a4f', '#7a7a7a', '#8a6a2b', '#2a2a35'];
 
-export const PORTRAIT_LABELS = {
-  skin: 'Hautton', face: 'Gesichtsform', hair: 'Frisur', hairColor: 'Haarfarbe', eyes: 'Augenfarbe',
-  brows: 'Brauen', mouth: 'Mund', beard: 'Bart', extra: 'Merkmal', age: 'Alter',
-};
 
 // Englische Beschreibungen für den Bildgenerator-Prompt
 const DESC = {
@@ -39,7 +35,7 @@ export function clampPortrait(p) {
 
 let uid = 0;
 
-export function portraitSVG(params, color = '#f2a93b', rank = RANKS[1]) {
+export function portraitSVG(params, color = '#f2a93b', rank = 1) {
   const p = clampPortrait(params);
   const id = `pt${++uid}`;
   const skin = SKIN[p.skin], dark = shade(skin, -0.22), line = shade(skin, -0.5);
@@ -47,7 +43,7 @@ export function portraitSVG(params, color = '#f2a93b', rank = RANKS[1]) {
   const hairDark = shade(HAIR[p.hairColor], -0.3);
   const jaw = [35, 40, 30][p.face], chin = [184, 180, 188][p.face];
   const head = `M79 118C79 70 92 58 120 58C148 58 161 70 161 118L${120 + jaw} 158C${114 + jaw} ${chin - 4} 134 ${chin} 120 ${chin}C106 ${chin} ${126 - jaw} ${chin - 4} ${120 - jaw} 158Z`;
-  const pips = Math.min(4, Math.max(1, RANKS.indexOf(rank) + 1 - (RANKS.indexOf(rank) > 3 ? 2 : 0)));
+  const pips = Math.min(4, Math.max(1, rank + 1 - (rank > 3 ? 2 : 0)));
   const o = [];
 
   o.push(`<defs>

@@ -1,9 +1,10 @@
 // Galaxiekarte: 10.000 Sterne auf einem Canvas, mit Ziehen, Zoomen
 // (Mausrad, Zwei-Finger-Geste) und Sternauswahl.
 
-import { h, icon, button, fmt, fmt1, bar } from './dom.js';
-import { STAR_CLASSES, GALAXY_RADIUS, forNear, starName, genSystem, depositLeft, ANOMALY_TYPES } from '../sim/galaxy.js';
-import { jumpInfo, jump } from '../sim/actions.js';
+import { h, fill, icon, button, fmt, fmt1, bar } from './dom.js';
+import { STAR_CLASSES, GALAXY_RADIUS, forNear, starName, genSystem, depositLeft, pirateActivity } from '../sim/galaxy.js';
+import { jumpInfo, jump, probeInfo, launchProbe } from '../sim/actions.js';
+import { t as tr, tx } from '../i18n/index.js';
 import { derive } from '../sim/derive.js';
 import { CIVS } from '../data/civs.js';
 import { RES } from '../data/resources.js';
@@ -44,12 +45,12 @@ export function buildHaze(g, size = 640) {
 }
 
 export function createGalaxyView(app) {
-  const canvas = h('canvas.map', { tabIndex: 0, 'aria-label': 'Galaxiekarte' });
+  const canvas = h('canvas.map', { tabIndex: 0, 'aria-label': 'Galaxy' });
   const side = h('aside.side');
   const hud = h('div.map-hud',
-    h('button.btn.sq', { type: 'button', title: 'Hineinzoomen', onclick: () => zoomBy(1.6) }, icon('plus', 18)),
-    h('button.btn.sq', { type: 'button', title: 'Herauszoomen', onclick: () => zoomBy(1 / 1.6) }, icon('minus', 18)),
-    h('button.btn.sq', { type: 'button', title: 'Auf das Schiff zentrieren', onclick: () => centerOnShip(true) }, icon('target', 18)));
+    h('button.btn.sq', { type: 'button', title: '+', onclick: () => zoomBy(1.6) }, icon('plus', 18)),
+    h('button.btn.sq', { type: 'button', title: '−', onclick: () => zoomBy(1 / 1.6) }, icon('minus', 18)),
+    h('button.btn.sq', { type: 'button', title: '◎', onclick: () => centerOnShip(true) }, icon('target', 18)));
   const el = h('section.view.split', h('div.map-wrap', canvas, hud), side);
   const ctx = canvas.getContext('2d');
   const sprites = STAR_CLASSES.map((sc) => glowSprite(sc.color));
@@ -62,10 +63,10 @@ export function createGalaxyView(app) {
 
   function shipPos() {
     const { state, g } = app;
-    const tr = state.ship.travel;
-    if (!tr) return [g.x[state.ship.star], g.y[state.ship.star]];
-    const f = Math.min(1, tr.t / tr.dur);
-    return [g.x[tr.from] + (g.x[tr.to] - g.x[tr.from]) * f, g.y[tr.from] + (g.y[tr.to] - g.y[tr.from]) * f];
+    const trv = state.ship.travel;
+    if (!trv) return [g.x[state.ship.star], g.y[state.ship.star]];
+    const f = Math.min(1, trv.t / trv.dur);
+    return [g.x[trv.from] + (g.x[trv.to] - g.x[trv.from]) * f, g.y[trv.from] + (g.y[trv.to] - g.y[trv.from]) * f];
   }
 
   function centerOnShip(zoomIn) {
@@ -182,6 +183,11 @@ export function createGalaxyView(app) {
       ctx.fillStyle = 'rgba(242,169,59,0.05)'; ctx.fill();
       ctx.strokeStyle = 'rgba(242,169,59,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
     }
+    // Sondenreichweite
+    if (!state.ship.travel) {
+      ctx.beginPath(); ctx.arc(sx(px), sy(py), d.probeRange * z, 0, 7);
+      ctx.strokeStyle = 'rgba(159,180,255,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([2, 6]); ctx.stroke(); ctx.setLineDash([]);
+    }
 
     // Sterne
     const base = Math.max(2.4, Math.min(20, 2.2 + z * 13));
@@ -201,8 +207,25 @@ export function createGalaxyView(app) {
       const X = sx(x[id]), Y = sy(y[id]);
       if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) continue;
       const open = ss.s > 0 && genSystem(g, +id).anomalies.length > ss.a.length;
-      ctx.strokeStyle = open ? 'rgba(242,169,59,0.9)' : 'rgba(95,212,230,0.7)';
-      ctx.beginPath(); ctx.arc(X, Y, base + 3, 0, 7); ctx.stroke();
+      ctx.strokeStyle = open ? 'rgba(242,169,59,0.9)' : ss.v ? 'rgba(95,212,230,0.7)' : 'rgba(159,180,255,0.8)';
+      if (!ss.v) ctx.setLineDash([3, 3]); // nur von einer Sonde erkundet
+      ctx.beginPath(); ctx.arc(X, Y, base + 3, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // Sonden im Flug
+    for (const p of state.probes) {
+      const f = Math.min(1, p.t / p.dur);
+      const ax = sx(x[p.from]), ay = sy(y[p.from]), bx = sx(x[p.to]), by = sy(y[p.to]);
+      const X = ax + (bx - ax) * f, Y = ay + (by - ay) * f;
+      ctx.strokeStyle = 'rgba(159,180,255,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+      const l = Math.hypot(bx - ax, by - ay) || 1;
+      ctx.strokeStyle = '#9fb4ff'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - ((bx - ax) / l) * 12, Y - ((by - ay) / l) * 12); ctx.stroke();
+      ctx.fillStyle = '#dfe7ff';
+      ctx.beginPath(); ctx.arc(X, Y, 3, 0, 7); ctx.fill();
+      ctx.strokeStyle = `rgba(159,180,255,${0.6 - ((t * 0.8) % 1) * 0.6})`;
+      ctx.beginPath(); ctx.arc(X, Y, 4 + ((t * 0.8) % 1) * 8, 0, 7); ctx.stroke();
     }
 
     // Namen bei starker Vergrößerung
@@ -218,11 +241,11 @@ export function createGalaxyView(app) {
     state.quest.known.forEach((bi) => {
       const b = g.beacons[bi];
       const done = state.quest.frags.includes(bi);
-      marker(sx(x[b]), sy(y[b]), done ? 'rgba(242,169,59,0.4)' : '#f2a93b', 'diamond', done ? '' : bi === 0 && !state.quest.frags.length ? 'Schwaches Signal' : `Leitfeuer ${bi + 1}`);
+      marker(sx(x[b]), sy(y[b]), done ? 'rgba(242,169,59,0.4)' : '#f2a93b', 'diamond', done ? '' : bi === 0 && !state.quest.frags.length ? tr('ui.map.faintSignal') : tr('ui.map.beacon', { n: bi + 1 }));
     });
-    if (state.quest.frags.length >= 5) marker(sx(x[g.gate]), sy(y[g.gate]), '#ff6fa8', 'circle', 'Das Tor');
+    if (state.quest.frags.length >= 5) marker(sx(x[g.gate]), sy(y[g.gate]), '#ff6fa8', 'circle', tr('anom.gate'));
     g.civs.forEach((c, i) => {
-      if (state.civs[i].known || state.civs[i].met) marker(sx(x[c.home]), sy(y[c.home]), CIVS[i].color, 'square', CIVS[i].name);
+      if (state.civs[i].known || state.civs[i].met) marker(sx(x[c.home]), sy(y[c.home]), CIVS[i].color, 'square', tr(`civ.${CIVS[i].id}`));
     });
 
     // Auswahl und Kurs
@@ -265,44 +288,65 @@ export function createGalaxyView(app) {
       sys.planets.forEach((pl, p) => {
         for (const res of Object.keys({ ...pl.dep, ...(ss.s >= 2 ? pl.hidden : {}) })) left[res] = (left[res] || 0) + depositLeft(sys, ss, p, res);
       });
-      rows.push(h('p.note', `${sys.planets.length} Himmelskörper, erkundet${ss.s >= 2 ? ' (Tiefenscan)' : ''}.`));
+      rows.push(h('p.note', tr(ss.s >= 2 ? 'ui.map.surveyedDeep' : ss.v ? 'ui.map.surveyed' : 'ui.map.probed', { n: sys.planets.length })));
       const chips = Object.entries(left).filter(([, v]) => v > 0);
-      if (chips.length) rows.push(h('div.cost', chips.map(([k, v]) => h('span.chip', h('i.dot', { style: { background: RES[k].color } }), `${fmt(v)} ${RES[k].name}`))));
-      sys.anomalies.forEach((an, a) => rows.push(h('p.note', { class: ss.a.includes(a) ? 'dim' : 'warn' }, `${ANOMALY_TYPES[an.type].name}: ${ss.a.includes(a) ? 'untersucht' : 'offen'}`)));
-    } else rows.push(h('p.note.dim', ss ? 'Besucht, Erkundung unvollständig.' : 'Unerforscht. Inhalt unbekannt.'));
-    if (ci >= 0 && state.civs[ci].met) rows.push(h('p.note', { style: { color: CIVS[ci].color } }, `Hoheitsgebiet: ${CIVS[ci].name}`));
+      if (chips.length) rows.push(h('div.cost', chips.map(([k, v]) => h('span.chip', h('i.dot', { style: { background: RES[k].color } }), `${fmt(v)} ${tr(`res.${k}`)}`))));
+      sys.anomalies.forEach((an, a) => rows.push(h('p.note', { class: ss.a.includes(a) ? 'dim' : 'warn' }, `${tr(`anom.${an.type}`)}: ${tr(ss.a.includes(a) ? 'ui.sys.investigated' : 'ui.map.open')}`)));
+    } else {
+      rows.push(h('p.note.dim', tr(ss ? 'ui.map.visitedOnly' : 'ui.map.unknown')));
+      // Fernaufklärung: was die Sensoren aus der Ferne erkennen
+      const d = derive(state);
+      if (info.ly <= d.range || info.ly <= d.probeRange) {
+        const sys = genSystem(g, i);
+        if (d.flags.longScan) rows.push(h('p.note', tr('ui.map.longScan', { n: sys.planets.length })));
+        if (d.flags.anomScan) rows.push(h('p.note', { class: sys.anomalies.length ? 'warn' : 'dim' }, tr('ui.map.anomScan', { n: sys.anomalies.length })));
+      }
+    }
+    const act = pirateActivity(g, i);
+    if ((ss && ss.s > 0) || (derive(state).flags.threatScan && info.ly <= derive(state).probeRange)) {
+      rows.push(h('p.note', { class: act >= 0.2 ? 'warn' : 'dim' }, tr(act >= 0.2 ? 'ui.map.threatHigh' : act >= 0.08 ? 'ui.map.threatMid' : 'ui.map.threatLow')));
+    }
+    if (ci >= 0 && state.civs[ci].met) rows.push(h('p.note', { style: { color: CIVS[ci].color } }, tr('ui.sys.territory', { civ: tr(`civ.${CIVS[ci].id}`) })));
+    const probe = probeInfo(state, g, i);
+    const flying = state.probes.find((p) => p.to === i);
 
     return h('div.card',
       h('div.card-head', h('i.stardot', { style: { background: sc.color, 'box-shadow': `0 0 12px ${sc.color}` } }),
-        h('div', h('h3', starName(g, i)), h('p.sub', `${sc.name} · Katalog #${String(i).padStart(5, '0')}`))),
+        h('div', h('h3', starName(g, i)), h('p.sub', `${tr(`star.${sc.k}`)} · ${tr('ui.map.catalog', { n: String(i).padStart(5, '0') })}`))),
       rows,
-      here ? h('p.note', 'Hier befindet sich das Schiff.') : h('dl.kv',
-        h('dt', 'Entfernung'), h('dd', `${fmt(info.ly)} Lj`),
-        h('dt', 'Deuterium'), h('dd', { class: state.res.fuel < info.fuel ? 'bad' : '' }, fmt(info.fuel)),
-        h('dt', 'Flugzeit'), h('dd', `${fmt1(info.days)} Tage`)),
-      here ? button('Zur Systemansicht', () => app.setView('system'), { icon: 'system' })
-        : button('Sprung einleiten', () => { if (app.act(jump, i)) sel = -1; }, { cls: 'primary', disabled: !info.ok, icon: 'drive' }),
-      !here && !info.ok ? h('p.note.warn', info.reason) : null);
+      here ? h('p.note', tr('err.here')) : h('dl.kv',
+        h('dt', tr('ui.map.distance')), h('dd', tr('ui.ly', { n: fmt(info.ly) })),
+        h('dt', tr('res.fuel')), h('dd', { class: state.res.fuel < info.fuel ? 'bad' : '' }, fmt(info.fuel)),
+        h('dt', tr('ui.map.flightTime')), h('dd', tr('ui.daysN', { n: fmt1(info.days) }))),
+      here ? button(tr('ui.map.toSystem'), () => app.setView('system'), { icon: 'system' })
+        : button(tr('ui.map.jump'), () => { if (app.act(jump, i)) sel = -1; }, { cls: 'primary', disabled: !info.ok, icon: 'drive' }),
+      !here && !info.ok ? h('p.note.warn', tx(info.reason)) : null,
+      here ? null : flying
+        ? h('p.note', icon('probe', 14), ' ', app.live(h('span'), (el) => { const p = app.state.probes.find((q) => q.to === i); el.textContent = p ? tr('ui.map.probeEta', { n: fmt1(Math.max(0, p.dur - p.t)) }) : tr('ui.map.probeArrived'); }))
+        : [button(tr('ui.map.probe', { n: fmt1(probe.days) }), () => app.act(launchProbe, i), { disabled: !probe.ok, icon: 'probe', title: tr('ui.map.probeHint') }),
+          probe.ok ? null : h('p.note.dim', tx(probe.reason))]);
   }
 
   function renderSide() {
     const { state, g } = app;
     if (!state) return;
     const d = derive(state);
-    const tr = state.ship.travel;
-    side.replaceChildren(
-      h('h2', 'Navigation'),
+    const trv = state.ship.travel;
+    fill(side,
+      h('h2', tr('ui.map.navigation')),
       h('div.card',
-        tr ? [h('p.sub', 'Im Transit nach'), h('h3', starName(g, tr.to)), app.live(bar(0, 1, 'amber'), (el) => { el.firstChild.style.width = `${Math.min(100, (state.ship.travel ? state.ship.travel.t / state.ship.travel.dur : 1) * 100)}%`; }),
-          app.live(h('p.note'), (el) => { el.textContent = state.ship.travel ? `Ankunft in ${fmt1(state.ship.travel.dur - state.ship.travel.t)} Tagen` : 'Angekommen'; })]
-          : [h('p.sub', 'Position'), h('h3', starName(g, state.ship.star))],
+        trv ? [h('p.sub', tr('ui.sys.transitTo')), h('h3', starName(g, trv.to)), app.live(bar(0, 1, 'amber'), (el) => { el.firstChild.style.width = `${Math.min(100, (state.ship.travel ? state.ship.travel.t / state.ship.travel.dur : 1) * 100)}%`; }),
+          app.live(h('p.note'), (el) => { el.textContent = state.ship.travel ? tr('ui.map.eta', { n: fmt1(state.ship.travel.dur - state.ship.travel.t) }) : tr('ui.map.arrived'); })]
+          : [h('p.sub', tr('ui.map.position')), h('h3', starName(g, state.ship.star))],
         h('dl.kv',
-          h('dt', 'Sprungreichweite'), h('dd', { class: d.range ? '' : 'bad' }, d.range ? `${fmt(d.range)} Lj` : 'Antrieb defekt'),
-          h('dt', 'Erkundete Systeme'), h('dd', fmt(Object.values(state.systems).filter((s) => s.s > 0).length)))),
-      sel >= 0 ? starCard(sel) : h('p.note.dim', 'Tippe einen Stern an, um Kurs und Kosten zu sehen. Der bernsteinfarbene Kreis zeigt die Sprungreichweite.'),
+          h('dt', tr('ui.map.jumpRange')), h('dd', { class: d.range ? '' : 'bad' }, d.range ? tr('ui.ly', { n: fmt(d.range) }) : tr('ui.map.driveDown')),
+          h('dt', tr('ui.map.probeRange')), h('dd', tr('ui.ly', { n: fmt(d.probeRange) })),
+          h('dt', tr('ui.map.probes')), h('dd', `${state.probes.length} / ${d.probeCap}`),
+          h('dt', tr('ui.map.systemsKnown')), h('dd', fmt(Object.values(state.systems).filter((s) => s.s > 0).length)))),
+      sel >= 0 ? starCard(sel) : h('p.note.dim', tr('ui.map.hint')),
       h('div.legend',
-        h('span', h('i.ring.cyan'), 'erkundet'), h('span', h('i.ring.amber'), 'offene Anomalie'),
-        h('span', h('i.dia'), 'Leitfeuer'), h('span', h('i.sq'), 'Heimatwelt')));
+        h('span', h('i.ring.cyan'), tr('ui.map.legendVisited')), h('span', h('i.ring.blue'), tr('ui.map.legendProbed')), h('span', h('i.ring.amber'), tr('ui.map.legendOpen')),
+        h('span', h('i.dia'), tr('ui.map.legendBeacon')), h('span', h('i.sq'), tr('ui.map.legendHome'))));
   }
 
   return {

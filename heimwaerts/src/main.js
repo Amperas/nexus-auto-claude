@@ -5,7 +5,7 @@
 import { createApp } from './ui/app.js';
 
 const app = createApp(document.getElementById('app'));
-window.heimwaerts = app; // für die Konsole und die Browser-Tests
+window.hearthward = app; // für die Konsole und die Browser-Tests
 const hot = window.claude && window.claude.hot;
 
 if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => app.snapshot());

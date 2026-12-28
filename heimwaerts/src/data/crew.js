@@ -1,52 +1,83 @@
-// Offiziersposten, Werdegänge und Eigenschaften.
+// Posten, Werdegänge, Eigenschaften und Namen der Charaktere.
+// Texte: Sprachdateien (`post.<id>`, `post.<id>.dept`, `rank.<n>`, `bg.<id>`,
+// `bg.<id>.desc`, `trait.<id>`). Die Wirkung wird aus `mods` beschrieben.
+//
+// Bis zu MAX_CHARS Charaktere können an Bord geführt werden. Wer einen
+// Posten hat, wirkt mit seinem Posten-Bonus; Werdegang, Eigenschaften und
+// Ausrüstung wirken ebenfalls nur auf einem Posten.
 
+export const MAX_CHARS = 100;
+export const MAX_SKILL = 10;
+
+//   mod/per  Bonus je Erfahrungsstufe; `also` bekommt denselben Wert
 export const POSTS = [
-  { id: 'co', name: 'Kommandant', dept: 'Führung', color: '#f2a93b', mod: 'production', per: 0.01, bonus: 'Produktion aller Abteilungen +1 % je Stufe' },
-  { id: 'xo', name: 'Erster Offizier', dept: 'Führung', color: '#e0c27a', mod: 'crewNeed', per: -0.03, bonus: 'Besatzungsbedarf −3 % je Stufe' },
-  { id: 'eng', name: 'Chefingenieur', dept: 'Technik', color: '#e07b39', mod: 'build', per: 0.05, bonus: 'Bauvorhaben +5 % je Stufe' },
-  { id: 'sci', name: 'Wissenschaftsoffizier', dept: 'Forschung', color: '#5fd4e6', mod: 'research', per: 0.05, bonus: 'Forschung +5 % je Stufe' },
-  { id: 'tac', name: 'Taktischer Offizier', dept: 'Taktik', color: '#ef5d4f', mod: 'attack', per: 0.06, also: 'defense', bonus: 'Angriff und Verteidigung +6 % je Stufe' },
-  { id: 'med', name: 'Schiffsarzt', dept: 'Medizin', color: '#8fd67c', mod: 'moraleTarget', per: 3, bonus: 'Moral +3 je Stufe' },
+  { id: 'co', color: '#f2a93b', mod: 'production', per: 0.01 },
+  { id: 'xo', color: '#e0c27a', mod: 'crewNeed', per: -0.02 },
+  { id: 'eng', color: '#e07b39', mod: 'build', per: 0.04 },
+  { id: 'sci', color: '#5fd4e6', mod: 'research', per: 0.04 },
+  { id: 'tac', color: '#ef5d4f', mod: 'attack', per: 0.04, also: 'defense' },
+  { id: 'med', color: '#8fd67c', mod: 'moraleTarget', per: 2 },
+  { id: 'cag', color: '#6fe0c8', mod: 'fighter', per: 0.05 },
+  { id: 'ops', color: '#b08968', mod: 'mining', per: 0.04 },
+  { id: 'env', color: '#e0c27a', mod: 'diplomacy', per: 2 },
+  { id: 'cyb', color: '#c06bd6', mod: 'robots', per: 0.05, also: 'repair' },
 ];
 
-export const RANKS = ['Leutnant', 'Oberleutnant', 'Kapitänleutnant', 'Korvettenkapitän', 'Fregattenkapitän', 'Kapitän'];
+export const RANKS = 6; // rank.0 … rank.5
 
 export const BACKGROUNDS = [
-  { id: 'academy', name: 'Flottenakademie', mods: { production: 0.02 }, text: 'Jahrgangsbeste, Stabslaufbahn, kennt jede Dienstvorschrift.' },
-  { id: 'militia', name: 'Kolonialmiliz', mods: { defense: 0.08 }, text: 'Hat Außenposten mit zu wenig Leuten und zu wenig Munition gehalten.' },
-  { id: 'prospector', name: 'Tiefraum-Prospektion', mods: { mining: 0.08 }, text: 'Jahre auf Erzfrachtern am Rand des besiedelten Raums.' },
-  { id: 'science', name: 'Forschungskorps', mods: { research: 0.06 }, text: 'Kam für ein Experiment an Bord und ist geblieben.' },
-  { id: 'medical', name: 'Sanitätsdienst', mods: { moraleTarget: 4 }, text: 'Feldlazarette, Seuchenschiffe, Evakuierungen.' },
-  { id: 'yard', name: 'Werftdienst', mods: { build: 0.08 }, text: 'Hat Schiffe wie dieses gebaut und weiß, wo sie nachgeben.' },
-  { id: 'intel', name: 'Nachrichtendienst', mods: { survey: 0.15 }, text: 'Redet wenig über frühere Verwendungen.' },
+  { id: 'academy', mods: { production: 0.02 } },
+  { id: 'militia', mods: { defense: 0.08 } },
+  { id: 'prospector', mods: { mining: 0.08 } },
+  { id: 'science', mods: { research: 0.06 } },
+  { id: 'medical', mods: { moraleTarget: 4 } },
+  { id: 'yard', mods: { build: 0.08 } },
+  { id: 'intel', mods: { survey: 0.15 } },
+  { id: 'pilot', mods: { fighter: 0.1 } },
+  { id: 'trader', mods: { trade: 0.1 } },
+  { id: 'cybertech', mods: { robots: 0.1 } },
 ];
 
 export const TRAITS = [
-  { id: 'discipline', name: 'Eiserne Disziplin', mods: { crewNeed: -0.05 }, text: 'Besatzungsbedarf −5 %' },
-  { id: 'improviser', name: 'Improvisationstalent', mods: { build: 0.08 }, text: 'Bauvorhaben +8 %' },
-  { id: 'curious', name: 'Neugierig', mods: { research: 0.06 }, text: 'Forschung +6 %' },
-  { id: 'cautious', name: 'Vorsichtig', mods: { defense: 0.1 }, text: 'Verteidigung +10 %' },
-  { id: 'daring', name: 'Draufgänger', mods: { attack: 0.1 }, text: 'Angriff +10 %' },
-  { id: 'nose', name: 'Prospektorennase', mods: { mining: 0.08 }, text: 'Abbau +8 %' },
-  { id: 'diplomat', name: 'Diplomatisch', mods: { diplomacy: 10 }, text: 'Erstkontakte verlaufen besser' },
-  { id: 'frugal', name: 'Sparsam', mods: { fuelCost: -0.06 }, text: 'Sprungkosten −6 %' },
-  { id: 'beloved', name: 'Beliebt', mods: { moraleTarget: 5 }, text: 'Moral +5' },
-  { id: 'augmented', name: 'Kybernetisch erweitert', mods: { survey: 0.15 }, text: 'Erkundung +15 %' },
-  { id: 'xenophile', name: 'Xenophil', mods: { artifact: 0.15 }, text: 'Artefakte bringen 15 % mehr' },
-  { id: 'logistician', name: 'Logistiker', mods: { cap: 0.1 }, text: 'Lagerkapazität +10 %' },
+  { id: 'discipline', mods: { crewNeed: -0.05 } },
+  { id: 'improviser', mods: { build: 0.08 } },
+  { id: 'curious', mods: { research: 0.06 } },
+  { id: 'cautious', mods: { defense: 0.1 } },
+  { id: 'daring', mods: { attack: 0.1 } },
+  { id: 'nose', mods: { mining: 0.08 } },
+  { id: 'diplomat', mods: { diplomacy: 10 } },
+  { id: 'frugal', mods: { fuelCost: -0.06 } },
+  { id: 'beloved', mods: { moraleTarget: 5 } },
+  { id: 'augmented', mods: { survey: 0.15 } },
+  { id: 'xenophile', mods: { artifact: 0.15 } },
+  { id: 'logistician', mods: { cap: 0.1 } },
+  { id: 'ace', mods: { fighter: 0.1 } },
+  { id: 'tinkerer', mods: { robots: 0.1 } },
+  { id: 'mentor', mods: { xp: 0.15 } },
+  { id: 'evasive', mods: { evade: 0.08 } },
+  { id: 'scavenger', mods: { salvage: 0.15 } },
+  { id: 'pathfinder', mods: { probeRange: 0.15 } },
 ];
 
 export const FIRST_NAMES = [
   'Mara', 'Jonas', 'Aylin', 'Tomasz', 'Ines', 'Kofi', 'Lena', 'Rafael', 'Yuki', 'Henrik', 'Samira', 'David',
   'Nadja', 'Emeka', 'Katrin', 'Luis', 'Priya', 'Mikael', 'Hanna', 'Omar', 'Elif', 'Viktor', 'Chiara', 'Tariq',
-  'Freya', 'Andrej', 'Malia', 'Jannik', 'Sun-Hee', 'Matteo',
+  'Freya', 'Andrej', 'Malia', 'Jannik', 'Sun-Hee', 'Matteo', 'Ada', 'Bashir', 'Carla', 'Dmitri', 'Esra', 'Finn',
+  'Greta', 'Hiro', 'Imani', 'Jurek', 'Kalinda', 'Leon', 'Mirela', 'Nuno', 'Oksana', 'Pavel', 'Rania', 'Sven',
+  'Talia', 'Ugo', 'Vera', 'Wanjiru', 'Xavier', 'Yara', 'Zoran', 'Anouk', 'Bela', 'Ciro', 'Dalia', 'Eero',
 ];
 
 export const LAST_NAMES = [
   'Brandt', 'Okafor', 'Lindqvist', 'Yamada', 'Kowalski', 'Demir', 'Santos', 'Reuter', 'Novak', 'Achterberg',
   'Mbeki', 'Hartmann', 'Iyer', 'Castellano', 'Vogel', 'Petrenko', 'Nakamura', 'Falk', 'Rahimi', 'Sørensen',
   'Weiss', 'Adeyemi', 'Kessler', 'Marchetti', 'Thalberg', 'Dvořák', 'Engel', 'Moreau', 'Park', 'Sturm',
+  'Albrecht', 'Banerjee', 'Calloway', 'Dragan', 'Eklund', 'Farouk', 'Gallo', 'Haddad', 'Ilves', 'Jansen',
+  'Kimura', 'Lorenz', 'Mwangi', 'Navarro', 'Olsen', 'Popescu', 'Quint', 'Rosales', 'Sato', 'Tanaka',
+  'Ulrich', 'Varga', 'Winter', 'Xu', 'Yilmaz', 'Zeller', 'Abara', 'Bergström', 'Costa', 'Diallo',
 ];
 
 // Wertebereiche der Porträt-Parameter (siehe ui/portrait.js)
 export const PORTRAIT_RANGES = { skin: 8, face: 3, hair: 9, hairColor: 8, eyes: 6, brows: 3, mouth: 3, beard: 5, extra: 5, age: 3 };
+
+// Dienstgrade der ersten Spielstand-Version (als Text gespeichert)
+export const RANKS_V1 = ['Leutnant', 'Oberleutnant', 'Kapitänleutnant', 'Korvettenkapitän', 'Fregattenkapitän', 'Kapitän'];

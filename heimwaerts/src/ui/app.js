@@ -2,19 +2,19 @@
 // Ereignisse, Speichern. Die einzelnen Ansichten liegen in eigenen Dateien
 // und bekommen dieses `app`-Objekt gereicht.
 
-import { h, icon, button, fmt, fmt1, dateText } from './dom.js';
+import { h, icon, button, fmt, fmt1, pct, dateText, fill } from './dom.js';
 import { RES, RES_ORDER } from '../data/resources.js';
-import { HULL_TIERS } from '../data/modules.js';
 import { POSTS } from '../data/crew.js';
-import { TECH } from '../data/tech.js';
+import { t, tx, has, setLang, getLang, languages, pickLang, onLangChange } from '../i18n/index.js';
+import { techTitle } from './effects.js';
 import { buildGalaxy } from '../sim/galaxy.js';
-import { newGame, serialize, deserialize, randomOfficer } from '../sim/state.js';
+import { newGame, serialize, deserialize, randomOfficer, DEFAULT_SHIP } from '../sim/state.js';
 import { step, STEP, enterSystem } from '../sim/sim.js';
 import { derive } from '../sim/derive.js';
 import { buildEvent, chooseEvent } from '../sim/events.js';
 import { currentObjective } from '../sim/quest.js';
 import { hash32 } from '../core/rng.js';
-import { loadLocal, saveLocal, clearLocal, downloadText, portraits, replacePortraits } from './storage.js';
+import { loadLocal, saveLocal, clearLocal, downloadText, portraits, replacePortraits, loadLang, saveLang } from './storage.js';
 import { loadArt, artURL, sceneSVG } from './art.js';
 import { createGalaxyView, buildHaze } from './galaxyView.js';
 import { createSystemView } from './systemView.js';
@@ -26,10 +26,10 @@ import { createLogView } from './logView.js';
 import { CIVS } from '../data/civs.js';
 
 const SPEEDS = [0, 0.5, 2, 6]; // Spieltage pro Sekunde
-const NAV = [
-  ['galaxy', 'Galaxie', 'galaxy'], ['system', 'System', 'system'], ['ship', 'Schiff', 'ship'], ['tech', 'Forschung', 'tech'],
-  ['crew', 'Besatzung', 'crew'], ['contacts', 'Kontakte', 'contacts'], ['log', 'Logbuch', 'log'],
-];
+const NAV = ['galaxy', 'system', 'ship', 'tech', 'crew', 'contacts', 'log'];
+
+/** Name des Spiels. Steht nur hier und in index.html / manifest.webmanifest. */
+export const GAME_TITLE = 'Hearthward';
 
 export function createApp(root) {
   const app = { state: null, g: null, view: 'galaxy', views: {}, lives: [], blocking: 0 };
@@ -38,16 +38,17 @@ export function createApp(root) {
   // ---------- Gerüst ----------
   const resbar = h('div.resbar');
   const clock = h('div.clock');
+  const menuBtn = h('button.btn.sq', { type: 'button', onclick: () => openMenu() }, icon('menu', 20));
   const pauseBtn = h('button.btn.pause', { type: 'button', onclick: () => togglePause() });
-  const speedBtns = [1, 2, 3].map((n) => h('button.btn.speed', { type: 'button', title: `Geschwindigkeit ${n} (Taste ${n})`, onclick: () => setSpeed(n) }, '▸'.repeat(n)));
-  const brand = h('div.brand', h('b', 'HEIMWÄRTS'), h('span'));
+  const speedBtns = [1, 2, 3].map((n) => h('button.btn.speed', { type: 'button', onclick: () => setSpeed(n) }, '▸'.repeat(n)));
+  const brand = h('div.brand', h('b', GAME_TITLE.toUpperCase()), h('span'));
   const topbar = h('header.topbar', brand, clock,
     h('div.timectl', pauseBtn, h('div.speeds', speedBtns)),
-    h('button.btn.sq', { type: 'button', title: 'Menü: Speichern, Laden, Hilfe', onclick: () => openMenu() }, icon('menu', 20)));
-  const rail = h('nav.rail', { 'aria-label': 'Ansichten' }, NAV.map(([id, label, ic]) =>
-    h('button', { type: 'button', 'data-view': id, onclick: () => app.setView(id) }, icon(ic, 22), h('span', label), h('i.badge-dot'))));
+    menuBtn);
+  const rail = h('nav.rail', NAV.map((id) =>
+    h('button', { type: 'button', 'data-view': id, onclick: () => app.setView(id) }, icon(id, 22), h('span'), h('i.badge-dot'))));
   const main = h('main.main');
-  const objective = h('button.objective', { type: 'button', title: 'Zum Logbuch', onclick: () => app.setView('log') });
+  const objective = h('button.objective', { type: 'button', onclick: () => app.setView('log') });
   const toasts = h('div.toasts', { 'aria-live': 'polite' });
   const modalRoot = h('div.modal-root');
   const shell = h('div.shell', { hidden: true }, topbar, resbar, rail, main, objective);
@@ -60,20 +61,37 @@ export function createApp(root) {
   };
   for (const [id, v] of Object.entries(app.views)) { v.el.hidden = id !== app.view; main.append(v.el); }
 
+  /** Feste Beschriftungen des Rahmens; wird bei jedem Sprachwechsel neu gesetzt. */
+  function labelChrome() {
+    document.documentElement.lang = getLang();
+    document.title = GAME_TITLE;
+    speedBtns.forEach((b, i) => { b.title = t('ui.speedHint', { n: i + 1 }); });
+    menuBtn.title = t('ui.menu.hint');
+    rail.setAttribute('aria-label', t('ui.views'));
+    rail.querySelectorAll('button').forEach((b) => { b.children[1].textContent = t(`ui.nav.${b.dataset.view}`); });
+    objective.title = t('ui.toLog');
+  }
+
+  /** Sprachwahl als Knopfreihe (Titel und Menü). */
+  function langSwitch() {
+    return h('div.lang', { role: 'group', 'aria-label': t('ui.language') }, languages().map((l) =>
+      h('button.btn', { type: 'button', class: l.id === getLang() ? 'on' : '', 'data-lang': l.id, 'aria-pressed': String(l.id === getLang()), onclick: () => { if (setLang(l.id)) saveLang(l.id); } }, l.name)));
+  }
+
   // ---------- Dienste für die Ansichten ----------
   app.live = (el, fn) => { app.lives.push([el, fn]); fn(el); return el; };
 
   app.toast = (text, kind = 'info') => {
-    const t = h('div.toast', { class: `k-${kind}` }, text);
-    toasts.append(t);
+    const el = h('div.toast', { class: `k-${kind}` }, text);
+    toasts.append(el);
     while (toasts.children.length > 3) toasts.firstChild.remove();
-    setTimeout(() => t.remove(), 4800);
+    setTimeout(() => el.remove(), 4800);
   };
 
   /** Führt eine Aktion aus sim/actions.js aus; meldet Fehler als Hinweis. */
   app.act = (fn, ...args) => {
     const res = fn(app.state, app.g, ...args);
-    if (!res.ok && res.msg) app.toast(res.msg, 'bad');
+    if (!res.ok && res.msg) app.toast(tx(res.msg), 'bad');
     drainFx();
     return res.ok;
   };
@@ -101,7 +119,7 @@ export function createApp(root) {
     const body = h('div.modal-body');
     const wrap = h('div.modal-wrap', { onclick: (e) => { if (e.target === wrap && !opts.locked) close(); } },
       h('div.modal', { class: opts.wide ? 'wide' : '', role: 'dialog', 'aria-modal': 'true', 'aria-label': heading },
-        h('div.modal-head', h('h2', heading), opts.locked ? null : h('button.btn.sq', { type: 'button', title: 'Schließen', onclick: close }, '✕')), body));
+        h('div.modal-head', h('h2', heading), opts.locked ? null : h('button.btn.sq', { type: 'button', title: t('ui.close'), onclick: close }, '✕')), body));
     wrap.closeModal = opts.locked ? null : close;
     body.append(...[build(close, body)].flat(3).filter(Boolean));
     modalRoot.append(wrap);
@@ -110,11 +128,15 @@ export function createApp(root) {
     return close;
   };
 
+  /** Rückfrage vor Schritten, die sich nicht zurücknehmen lassen. */
+  app.confirm = (text, yes) => app.modal(t('ui.confirm'), (close) => [h('p.note', text),
+    h('div.btn-row.end', button(t('ui.cancel'), close), button(t('ui.yes'), () => { close(); yes(); }, { cls: 'danger' }))]);
+
   app.save = (quiet = true) => {
     if (!app.state) return false;
     const ok = saveLocal(serialize(app.state));
     lastSavedDay = app.state.day;
-    if (!quiet) app.toast(ok ? 'Spielstand gespeichert.' : 'Speichern im Browser nicht möglich. Nutze den Export im Menü.', ok ? 'good' : 'bad');
+    if (!quiet) app.toast(t(ok ? 'ui.menu.saved' : 'ui.menu.saveFailed'), ok ? 'good' : 'bad');
     return ok;
   };
 
@@ -136,14 +158,14 @@ export function createApp(root) {
     const s = app.state;
     if (!s) return;
     const d = derive(s);
-    brand.lastChild.textContent = `${s.ship.name} · ${HULL_TIERS[s.ship.tier].name}`;
-    pauseBtn.replaceChildren(icon(s.paused ? 'play' : 'pause', 18), h('span', s.paused ? 'Pausiert' : 'Pause'));
+    brand.lastChild.textContent = `${s.ship.name} · ${t(`hull.${s.ship.tier}`)}`;
+    pauseBtn.replaceChildren(icon(s.paused ? 'play' : 'pause', 18), h('span', t(s.paused ? 'ui.paused' : 'ui.pause')));
     pauseBtn.classList.toggle('paused', s.paused);
-    pauseBtn.title = s.paused ? 'Zeit läuft nicht. Fortsetzen (Leertaste)' : 'Anhalten (Leertaste)';
+    pauseBtn.title = t(s.paused ? 'ui.pausedHint' : 'ui.pauseHint');
     speedBtns.forEach((b, i) => b.classList.toggle('on', !s.paused && s.speed === i + 1));
 
-    resbar.replaceChildren(
-      ...RES_ORDER.map((k) => app.live(h('div.res', { title: `${RES[k].name}: ${RES[k].desc}` }, h('i.dot', { style: { background: RES[k].color } }), h('span.res-name', RES[k].name), h('b'), h('small')), (el) => {
+    resbar.replaceChildren(...[
+      ...RES_ORDER.map((k) => app.live(h('div.res', { title: `${t(`res.${k}`)}: ${t(`res.${k}.desc`)}`, 'data-res': k }, h('i.dot', { style: { background: RES[k].color } }), h('span.res-name', t(`res.${k}`)), h('b'), h('small')), (el) => {
         const v = app.state.res[k];
         el.children[2].textContent = fmt(v);
         const r = rates[k] || 0;
@@ -152,25 +174,27 @@ export function createApp(root) {
         el.classList.toggle('full', v >= app.state.cap - 0.5);
       })),
       h('span.res-sep'),
-      app.live(h('div.res.stat', { title: 'Zustand der Hülle' }, h('span.res-name.show', 'Hülle'), h('b')), (el) => { el.lastChild.textContent = `${Math.round(app.state.ship.hull)} %`; el.classList.toggle('bad', app.state.ship.hull < 35); }),
-      h('div.res.stat', { class: d.demand > d.supply ? 'bad' : '', title: 'Energie: Verbrauch / Erzeugung' }, h('span.res-name.show', 'Energie'), h('b', `${d.demand}/${d.supply}`)),
-      app.live(h('div.res.stat', { title: 'Moral der Besatzung' }, h('span.res-name.show', 'Moral'), h('b')), (el) => { el.lastChild.textContent = String(Math.round(app.state.crew.morale)); el.classList.toggle('bad', app.state.crew.morale < 35); }),
-      h('div.res.stat', { class: s.tech.active ? '' : 'bad', title: s.tech.active ? `Forschung: ${TECH[s.tech.active].name}` : 'Kein Forschungsprojekt aktiv' }, h('span.res-name.show', 'Forschung'), h('b', s.tech.active ? `${fmt1(d.research)}/T` : 'ruht')));
+      app.live(h('div.res.stat', { title: t('ui.top.hullHint') }, h('span.res-name.show', t('ui.ship.hull')), h('b')), (el) => { el.lastChild.textContent = pct(app.state.ship.hull / 100); el.classList.toggle('bad', app.state.ship.hull < 35); }),
+      h('div.res.stat', { class: d.demand > d.supply ? 'bad' : '', title: t('ui.ship.energyHint') }, h('span.res-name.show', t('ui.ship.energy')), h('b', `${d.demand}/${d.supply}`)),
+      app.live(h('div.res.stat', { title: t('ui.top.moraleHint') }, h('span.res-name.show', t('ui.crew.morale')), h('b')), (el) => { el.lastChild.textContent = String(Math.round(app.state.crew.morale)); el.classList.toggle('bad', app.state.crew.morale < 35); }),
+      h('div.res.stat', { class: s.tech.active ? '' : 'bad', title: s.tech.active ? `${t('ui.nav.tech')}: ${techTitle(s.tech.active)}` : t('ui.tech.none') }, h('span.res-name.show', t('ui.nav.tech')), h('b', s.tech.active ? t('ui.top.perDay', { n: fmt1(d.research) }) : t('ui.top.idle'))),
+      s.probes.length ? h('div.res.stat', { title: t('ui.map.probes') }, h('span.res-name.show', t('ui.map.probes')), h('b', `${s.probes.length}/${d.probeCap}`)) : null].filter(Boolean));
 
     const badge = {
       ship: s.ship.slots.some((x) => x.st === 'damaged') && !s.jobs.some((j) => j.type === 'repair'),
       tech: !s.tech.active && d.research > 0,
+      crew: POSTS.some((p) => !s.chars.some((c) => c.post === p.id)) && s.chars.some((c) => !c.post),
       system: !s.ship.travel && !s.survey && s.mining.length === 0 && d.drones > 0 && s.systems[s.ship.star] && s.systems[s.ship.star].s > 0,
     };
     rail.querySelectorAll('button').forEach((b) => b.classList.toggle('alert', !!badge[b.dataset.view]));
 
     const o = currentObjective(s);
-    objective.replaceChildren(h('span.obj-label', 'Ziel'), h('b', o ? o.text : 'Alle Missionsziele erreicht. Die Galaxie gehört dir.'), o && o.hint ? h('span.obj-hint', o.hint) : null);
+    fill(objective, h('span.obj-label', t('ui.goal')), h('b', o ? t(`obj.${o.id}`) : t('ui.allDone')), o && has(`obj.${o.id}.hint`) ? h('span.obj-hint', t(`obj.${o.id}.hint`)) : null);
   }
 
   function tickClock() {
     const s = app.state;
-    clock.replaceChildren(h('b', `Tag ${fmt(Math.floor(s.day) + 1)}`), h('span', dateText(s.day)));
+    clock.replaceChildren(h('b', t('ui.day', { n: fmt(Math.floor(s.day) + 1) })), h('span', dateText(s.day)));
     const day = Math.floor(s.day);
     if (!rateSnap || day < rateSnap.day) rateSnap = { day, res: { ...s.res } };
     else if (day >= rateSnap.day + 2) {
@@ -187,7 +211,7 @@ export function createApp(root) {
     s._fx = [];
     for (const f of list) {
       if (f.type === 'dirty' || f.type === 'arrive') dirty = true;
-      if (f.type === 'log' && ['good', 'bad', 'quest', 'tech'].includes(f.kind)) app.toast(f.text, f.kind);
+      if (f.type === 'log' && ['good', 'bad', 'quest', 'tech'].includes(f.kind)) app.toast(tx(f), f.kind);
     }
     if (dirty) { dirty = false; app.refresh(); }
     if (s.event && !eventOpen) showEvent();
@@ -201,15 +225,15 @@ export function createApp(root) {
     const artKey = built.art || 'event.intro';
     const url = artURL(artKey);
     const civ = artKey.startsWith('civ.') ? CIVS.find((c) => `civ.${c.id}` === artKey) : null;
-    app.modal(built.title, (close, body) => {
-      const text = h('div.event-text', built.text.split('\n\n').map((p) => h('p', p)));
+    app.modal(tx(built.title), (close) => {
+      const text = h('div.event-text', tx(built.text).split('\n\n').map((p) => h('p', p)));
       const choices = h('div.choices', built.choices.map((c, i) => h('button.btn.choice', { type: 'button', onclick: () => {
         const result = chooseEvent(s, app.g, built, i);
         if (!result) { close(); return; }
-        text.replaceChildren(h('p', result));
-        choices.replaceChildren(button('Weiter', close, { cls: 'primary' }));
+        text.replaceChildren(...tx(result).split('\n\n').map((p) => h('p', p)));
+        choices.replaceChildren(button(t('ui.continue'), close, { cls: 'primary' }));
         choices.firstChild.focus();
-      } }, h('b', c.label), c.hint ? h('span', c.hint) : null)));
+      } }, h('b', tx(c.label)), c.hint ? h('span', tx(c.hint)) : null)));
       return [url ? h('div.event-art', h('img', { src: url, alt: '' })) : h('div.event-art', { svg: sceneSVG(artKey, civ ? civ.color : '#f2a93b') }), text, choices];
     }, { locked: true, onclose: () => { eventOpen = false; app.save(); drainFx(); app.refresh(); } });
   }
@@ -243,36 +267,39 @@ export function createApp(root) {
   }
 
   function exportText() {
-    return JSON.stringify({ game: 'heimwaerts', exported: new Date().toISOString(), save: JSON.parse(serialize(app.state)), portraits: portraits() });
+    return JSON.stringify({ game: 'hearthward', exported: new Date().toISOString(), save: JSON.parse(serialize(app.state)), portraits: portraits() });
   }
 
   // ---------- Neues Spiel ----------
+  const rollStaff = () => POSTS.map((p, i) => randomOfficer(hash32((Math.random() * 2 ** 31) | 0, i), p.id));
+  const errText = (err) => (err && err.key ? t(err.key) : String((err && err.message) || err));
+
   function openCreator(lockedOpen) {
     let seedText = '';
-    let officers = POSTS.map((p, i) => randomOfficer(hash32((Math.random() * 2 ** 31) | 0, i), p.id));
-    let shipName = 'VSS Meridian';
-    app.modal('Neue Mission', (close, body) => {
+    let officers = rollStaff();
+    let shipName = DEFAULT_SHIP;
+    app.modal(t('ui.new.title'), (close, body) => {
       const roster = () => {
-        body.replaceChildren(
-          h('p.note', 'Ein Trägerschiff der Flotte, 412 Menschen an Bord, verschollen in einer fremden Galaxie. Gib dem Schiff einen Namen und stelle deinen Stab zusammen. Alles lässt sich später ändern.'),
+        fill(body,
+          h('p.note', t('ui.new.intro')),
           h('div.fields',
-            h('label.field', { for: 'ship-name' }, h('span', 'Name des Schiffs'), h('input', { id: 'ship-name', type: 'text', maxLength: 40, value: shipName, oninput: (e) => { shipName = e.target.value; } })),
-            h('label.field', { for: 'galaxy-seed' }, h('span', 'Galaxie (optional)'), h('input', { id: 'galaxy-seed', type: 'text', maxLength: 40, value: seedText, placeholder: 'leer = zufällig', oninput: (e) => { seedText = e.target.value; } }),
-              h('small', 'Gleicher Text ergibt dieselbe Galaxie, etwa um sie mit Mitspielern zu teilen.'))),
-          h('div.sec-row', h('h3.sec', 'Führungsstab'),
-            button('Alle neu würfeln', () => { officers = POSTS.map((p, i) => randomOfficer(hash32((Math.random() * 2 ** 31) | 0, i), p.id)); roster(); }, { icon: 'dice' })),
+            h('label.field', { for: 'ship-name' }, h('span', t('ui.new.shipName')), h('input', { id: 'ship-name', type: 'text', maxLength: 40, value: shipName, oninput: (e) => { shipName = e.target.value; } })),
+            h('label.field', { for: 'galaxy-seed' }, h('span', t('ui.new.seed')), h('input', { id: 'galaxy-seed', type: 'text', maxLength: 40, value: seedText, placeholder: t('ui.new.seedEmpty'), oninput: (e) => { seedText = e.target.value; } }),
+              h('small', t('ui.new.seedHint')))),
+          h('div.sec-row', h('h3.sec', t('ui.new.staff')),
+            button(t('ui.new.reroll'), () => { officers = rollStaff(); roster(); }, { icon: 'dice' })),
           h('div.officers', officers.map((o, i) => officerCard(o, () => {
             body.replaceChildren(officerEditor(app, o, (edited, image) => {
               if (image !== undefined) replacePortraits({ ...portraits(), [edited.id]: image || '' });
               officers[i] = edited; roster();
             }, roster));
-          }))),
-          h('div.btn-row.end', lockedOpen ? null : button('Abbrechen', close),
-            button('Mission beginnen', () => {
+          }, t('ui.crew.edit')))),
+          h('div.btn-row.end', lockedOpen ? null : button(t('ui.cancel'), close),
+            button(t('ui.new.start'), () => {
               const seed = seedText.trim() ? hash32([...seedText.trim()].reduce((a, c) => (Math.imul(a, 31) + c.codePointAt(0)) | 0, 7), 1) : (Math.random() * 2 ** 31) | 0;
               modalRoot.replaceChildren();
               app.blocking = 0; eventOpen = false;
-              startGame(newGame({ seed, shipName: shipName.trim().slice(0, 40) || 'VSS Meridian', officers }));
+              startGame(newGame({ seed, shipName: shipName.trim().slice(0, 40) || DEFAULT_SHIP, officers }));
               app.save();
             }, { cls: 'primary' })));
       };
@@ -283,43 +310,44 @@ export function createApp(root) {
 
   // ---------- Menü ----------
   function openMenu() {
-    app.modal('Menü', (close) => {
-      const importBox = h('textarea', { id: 'import-text', rows: 4, placeholder: 'Exportierten Spielstand hier einfügen' });
+    app.modal(t('ui.menu.title'), (close) => {
+      const importBox = h('textarea', { id: 'import-text', rows: 4, placeholder: t('ui.menu.pasteHere') });
       const file = h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
-        try { loadFrom(await e.target.files[0].text()); app.toast('Spielstand geladen.', 'good'); } catch (err) { app.toast(`Import fehlgeschlagen: ${err.message}`, 'bad'); }
+        try { loadFrom(await e.target.files[0].text()); app.toast(t('ui.menu.loaded'), 'good'); } catch (err) { app.toast(t('ui.menu.importFailed', { msg: errText(err) }), 'bad'); }
       } });
       const confirmNew = h('div.btn-row');
-      const askNew = () => confirmNew.replaceChildren(h('span.warn', 'Der aktuelle Spielstand wird überschrieben.'),
-        button('Ja, neu beginnen', () => { close(); openCreator(false); }, { cls: 'danger' }), button('Doch nicht', () => resetNew()));
-      const resetNew = () => confirmNew.replaceChildren(button('Neue Mission beginnen', askNew));
+      const askNew = () => confirmNew.replaceChildren(h('span.warn', t('ui.menu.overwrite')),
+        button(t('ui.menu.yesNew'), () => { close(); openCreator(false); }, { cls: 'danger' }), button(t('ui.menu.noNew'), () => resetNew()));
+      const resetNew = () => confirmNew.replaceChildren(button(t('ui.menu.newGame'), askNew));
       resetNew();
       return [
-        h('h3.sec', 'Spielstand'),
-        h('p.note', 'Das Spiel speichert automatisch in diesem Browser (alle 20 Sekunden und nach jedem Ereignis). Für ein anderes Gerät oder als Sicherung: exportieren und dort importieren.'),
+        h('h3.sec', t('ui.language')), langSwitch(),
+        h('h3.sec', t('ui.menu.save')),
+        h('p.note', t('ui.menu.saveNote')),
         h('div.btn-row',
-          button('Jetzt speichern', () => app.save(false), { cls: 'primary' }),
-          button('Als Datei exportieren', async () => {
-            const ok = await downloadText(`heimwaerts-tag-${Math.floor(app.state.day) + 1}.json`, exportText());
-            if (!ok) app.toast('Der Download wurde nicht ausgeführt. Nutze „In Zwischenablage".', 'bad');
+          button(t('ui.menu.saveNow'), () => app.save(false), { cls: 'primary' }),
+          button(t('ui.menu.export'), async () => {
+            const ok = await downloadText(`hearthward-day-${Math.floor(app.state.day) + 1}.json`, exportText());
+            if (!ok) app.toast(t('ui.menu.downloadFailed'), 'bad');
           }),
-          button('In Zwischenablage', async () => {
-            try { await navigator.clipboard.writeText(exportText()); app.toast('Spielstand kopiert.', 'good'); }
-            catch { importBox.value = exportText(); importBox.select(); app.toast('Kopieren nicht erlaubt. Der Text steht jetzt im Feld unten.', 'bad'); }
+          button(t('ui.menu.copy'), async () => {
+            try { await navigator.clipboard.writeText(exportText()); app.toast(t('ui.menu.copied'), 'good'); }
+            catch { importBox.value = exportText(); importBox.select(); app.toast(t('ui.menu.copyFailed'), 'bad'); }
           })),
-        h('h3.sec', 'Importieren'),
-        h('div.btn-row', button('Datei wählen', () => file.click()), file),
-        h('label.field', { for: 'import-text' }, h('span', 'oder Text einfügen'), importBox),
-        h('div.btn-row', button('Eingefügten Spielstand laden', () => {
-          try { loadFrom(importBox.value); app.toast('Spielstand geladen.', 'good'); } catch (err) { app.toast(`Import fehlgeschlagen: ${err.message}`, 'bad'); }
+        h('h3.sec', t('ui.menu.import')),
+        h('div.btn-row', button(t('ui.menu.chooseFile'), () => file.click()), file),
+        h('label.field', { for: 'import-text' }, h('span', t('ui.menu.orPaste')), importBox),
+        h('div.btn-row', button(t('ui.menu.loadPasted'), () => {
+          try { loadFrom(importBox.value); app.toast(t('ui.menu.loaded'), 'good'); } catch (err) { app.toast(t('ui.menu.importFailed', { msg: errText(err) }), 'bad'); }
         })),
-        h('h3.sec', 'Neu beginnen'), confirmNew,
-        h('h3.sec', 'Steuerung'),
+        h('h3.sec', t('ui.menu.restart')), confirmNew,
+        h('h3.sec', t('ui.menu.controls')),
         h('dl.kv.keys',
-          h('dt', 'Leertaste'), h('dd', 'Pause an / aus'),
-          h('dt', '1 · 2 · 3'), h('dd', 'Geschwindigkeit'),
-          h('dt', 'Karte'), h('dd', 'Ziehen verschiebt, Mausrad oder zwei Finger zoomen, Tippen wählt einen Stern'),
-          h('dt', 'Esc'), h('dd', 'Dialog schließen')),
-        h('p.note.dim', `Galaxie-Seed: ${app.state.seed} · Spielstand-Version ${app.state.v}`),
+          h('dt', t('ui.menu.keySpace')), h('dd', t('ui.menu.keySpaceDo')),
+          h('dt', '1 · 2 · 3'), h('dd', t('ui.menu.keySpeed')),
+          h('dt', t('ui.menu.keyMap')), h('dd', t('ui.menu.keyMapDo')),
+          h('dt', 'Esc'), h('dd', t('ui.menu.keyEsc'))),
+        h('p.note.dim', t('ui.menu.meta', { seed: app.state.seed, v: app.state.v, title: GAME_TITLE })),
       ];
     });
   }
@@ -332,17 +360,18 @@ export function createApp(root) {
     titleCanvas = h('canvas.title-bg', { 'aria-hidden': 'true' });
     const saved = loadLocal();
     let info = null;
-    try { if (saved) { const s = JSON.parse(saved); info = `${String(s.ship.name).slice(0, 40)} · Tag ${Math.floor(s.day) + 1}`; } } catch { info = null; }
+    try { if (saved) { const s = JSON.parse(saved); info = `${String(s.ship.name).slice(0, 40)} · ${t('ui.day', { n: Math.floor(s.day) + 1 })}`; } } catch { info = null; }
     title.replaceChildren(titleCanvas, h('div.title-box',
-      h('p.title-kicker', 'Trägerschiff · 412 Seelen · eine fremde Galaxie'),
-      h('h1', 'HEIMWÄRTS'),
-      h('p.title-lead', 'Ein defektes Mutterschiff, zehntausend unbekannte Sterne und ein altes Signal, das nach einer Wegbeschreibung klingt. Baue das Schiff aus, erforsche, verhandle, und finde den Weg zurück.'),
+      h('p.title-kicker', t('ui.title.kicker')),
+      h('h1', GAME_TITLE.toUpperCase()),
+      h('p.title-lead', t('ui.title.lead')),
       h('div.btn-row',
-        info ? button(`Fortsetzen: ${info}`, () => { try { loadFrom(saved); } catch (err) { app.toast(`Der Spielstand ist beschädigt: ${err.message}`, 'bad'); } }, { cls: 'primary' }) : null,
-        button('Neue Mission', () => openCreator(false), { cls: info ? '' : 'primary' }),
-        button('Spielstand importieren', () => { const f = title.querySelector('#title-file'); f.click(); })),
+        info ? button(t('ui.title.continue', { info }), () => { try { loadFrom(saved); } catch (err) { app.toast(t('ui.title.broken', { msg: errText(err) }), 'bad'); } }, { cls: 'primary' }) : null,
+        button(t('ui.new.title'), () => openCreator(false), { cls: info ? '' : 'primary' }),
+        button(t('ui.title.import'), () => { const f = title.querySelector('#title-file'); f.click(); })),
+      langSwitch(),
       h('input', { type: 'file', id: 'title-file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
-        try { loadFrom(await e.target.files[0].text()); } catch (err) { app.toast(`Import fehlgeschlagen: ${err.message}`, 'bad'); }
+        try { loadFrom(await e.target.files[0].text()); } catch (err) { app.toast(t('ui.menu.importFailed', { msg: errText(err) }), 'bad'); }
       } })));
     setTimeout(() => { if (!app.state && !titleHaze) { titleG = buildGalaxy(20387); titleHaze = buildHaze(titleG, 720); } }, 30);
   }
@@ -416,7 +445,22 @@ export function createApp(root) {
   addEventListener('visibilitychange', () => { if (document.hidden && app.state) app.save(); });
   addEventListener('pagehide', () => { if (app.state) app.save(); });
 
+  // Sprachwechsel: Rahmen, offene Ansicht und Titel neu beschriften. Offene Dialoge schließen sich,
+  // außer Ereignissen (die werden in der neuen Sprache neu aufgebaut).
+  onLangChange(() => {
+    labelChrome();
+    for (const w of [...modalRoot.children]) if (w.closeModal) w.closeModal();
+    if (app.state) {
+      if (eventOpen) { modalRoot.replaceChildren(); app.blocking = 0; eventOpen = false; showEvent(); }
+      app.refresh();
+    } else showTitle();
+  });
+
+  app.setLang = (id) => { if (setLang(id)) saveLang(id); };
+
   app.boot = (hot = {}) => {
+    setLang(pickLang([loadLang(), ...(navigator.languages || [navigator.language])]));
+    labelChrome();
     loadArt().then(() => { if (app.state) app.refresh(); });
     const saved = (hot && typeof hot.save === 'string' && hot.save) || null;
     if (saved) { try { loadFrom(saved); } catch { showTitle(); } } else showTitle();

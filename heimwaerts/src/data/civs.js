@@ -1,5 +1,7 @@
 // Außerirdische Zivilisationen. Die Heimatsysteme werden beim Erzeugen der
 // Galaxie verteilt (sim/galaxy.js); hier stehen nur Charakter und Handel.
+// Texte: Sprachdateien, `civ.<id>`, `.kind`, `.desc`, `.hello`, `.guest`;
+// Stufen des Verhältnisses: `rel.<id>`.
 //
 //   temper  wie sie auf die drei Erstkontakt-Haltungen reagieren
 //           [Grußbotschaft, Funkstille, Waffen scharf]
@@ -10,12 +12,10 @@
 
 export const CIVS = [
   {
-    id: 'vael', name: 'Vael-Konkordat', kind: 'Händlergilden', color: '#f2c14e',
-    desc: 'Ein lockerer Bund von Handelshäusern. Sie verkaufen alles und merken sich jeden Preis.',
-    hello: 'Ein Schwarm kleiner Kurierschiffe umkreist die Meridian. Auf allen Frequenzen läuft dieselbe Schleife: Zahlenkolonnen, Mengenangaben, ein Tonfall wie auf einem Markt.',
+    id: 'vael', color: '#f2c14e',
     temper: [25, 5, -20],
     likes: 'crystal',
-    guest: { name: 'Vael-Handelskontor', size: 40, mods: { cap: 0.15, diplomacy: 8 }, text: 'Lagerkapazität +15 %, Erstkontakte verlaufen besser' },
+    guest: { size: 40, mods: { cap: 0.15, diplomacy: 8 } },
     trade: [
       { give: { metal: 40 }, get: { fuel: 60 } },
       { give: { metal: 30 }, get: { supplies: 80 } },
@@ -24,12 +24,10 @@ export const CIVS = [
     ],
   },
   {
-    id: 'orrim', name: 'Die Orrim', kind: 'Silikat-Bergleute', color: '#c98f5a',
-    desc: 'Langsame, steinerne Wesen, die ganze Monde aushöhlen. Geduldig, wortkarg, verlässlich.',
-    hello: 'Aus dem Schatten eines ausgehöhlten Mondes löst sich etwas, das wie ein Felsbrocken mit Triebwerken aussieht. Die Antwort auf unseren Ruf kommt nach elf Minuten und besteht aus einem einzigen tiefen Ton.',
+    id: 'orrim', color: '#c98f5a',
     temper: [15, 10, -15],
     likes: 'supplies',
-    guest: { name: 'Orrim-Bergleute', size: 60, mods: { mining: 0.25 }, text: 'Abbau +25 %' },
+    guest: { size: 60, mods: { mining: 0.25 } },
     trade: [
       { give: { supplies: 60 }, get: { ore: 200 } },
       { give: { parts: 20 }, get: { crystal: 60 } },
@@ -37,66 +35,54 @@ export const CIVS = [
     ],
   },
   {
-    id: 'thessari', name: 'Thessari-Hegemonie', kind: 'Kriegeradel', color: '#ef5d4f',
-    desc: 'Ein Reich aus Flottenhäusern, das Schwäche verachtet und Stärke respektiert.',
-    hello: 'Drei Kriegsschiffe gehen längsseits, Geschützluken offen. Eine Stimme verlangt Namen, Herkunft und Bewaffnung dieses Schiffes, in dieser Reihenfolge.',
+    id: 'thessari', color: '#ef5d4f',
     temper: [-5, -10, 15],
     likes: 'metal',
-    guest: { name: 'Thessari-Ehrengarde', size: 70, mods: { attack: 0.25, defense: 0.1 }, text: 'Angriff +25 %, Verteidigung +10 %' },
+    guest: { size: 70, mods: { attack: 0.25, defense: 0.1 } },
     trade: [
       { give: { metal: 80 }, get: { parts: 50 } },
       { give: { exotic: 4 }, get: { fuel: 150 } },
     ],
   },
   {
-    id: 'ix', name: 'Das Ix-Geflecht', kind: 'Maschinenintelligenz', color: '#7aa2ff',
-    desc: 'Ein verteilter Verstand in Millionen Körpern. Es interessiert sich mehr für ARGOS als für die Menschen.',
-    hello: 'Der Funkverkehr bricht ab. Dann meldet sich ARGOS: Etwas spreche direkt mit ihm, sehr schnell, und es stelle ausgesprochen höfliche Fragen.',
+    id: 'ix', color: '#7aa2ff',
     temper: [10, 15, -30],
     likes: 'crystal',
-    guest: { name: 'Ix-Knoten', size: 30, mods: { research: 0.15, build: 0.1 }, text: 'Forschung +15 %, Bauvorhaben +10 %' },
+    guest: { size: 30, mods: { research: 0.15, build: 0.1 } },
     trade: [
       { give: { crystal: 50 }, get: { parts: 70 } },
       { give: { ore: 150 }, get: { metal: 100 } },
     ],
   },
   {
-    id: 'nuun', name: 'Chor von Nuun', kind: 'Gelehrte der Gasriesen', color: '#8fd67c',
-    desc: 'Schwebende Kolonien in den Wolken von Gasriesen. Sie sammeln Wissen wie andere Rohstoffe.',
-    hello: 'Über den Wolkenbändern des Gasriesen hängen Städte wie Quallen. Der Gruß, den sie senden, ist ein mehrstimmiger Gesang; ARGOS braucht eine Stunde, um darin eine Frage zu erkennen.',
+    id: 'nuun', color: '#8fd67c',
     temper: [20, 0, -25],
     likes: 'fuel',
-    guest: { name: 'Gelehrte von Nuun', size: 40, mods: { research: 0.2, artifact: 0.2 }, text: 'Forschung +20 %, Artefakte bringen 20 % mehr' },
+    guest: { size: 40, mods: { research: 0.2, artifact: 0.2 } },
     trade: [
       { give: { crystal: 40 }, get: { fuel: 120 } },
       { give: { exotic: 3 }, get: { supplies: 200 } },
     ],
   },
   {
-    id: 'kharr', name: 'Kharr-Schwarm', kind: 'Schwarmwesen', color: '#c06bd6',
-    desc: 'Ein Volk ohne Einzelne. Was der Schwarm nicht versteht, frisst er oder meidet er.',
-    hello: 'Die Sensoren zeigen erst ein Trümmerfeld. Dann bewegt sich das Trümmerfeld.',
+    id: 'kharr', color: '#c06bd6',
     temper: [-15, 5, -10],
     likes: 'supplies',
-    guest: { name: 'Kharr-Brutpfleger', size: 80, mods: { repair: 1.0, production: 0.04 }, text: 'Hüllenreparatur doppelt so schnell, Produktion +4 %' },
+    guest: { size: 80, mods: { repair: 1.0, production: 0.04 } },
     trade: [{ give: { supplies: 120 }, get: { exotic: 4 } }],
   },
   {
-    id: 'silent', name: 'Die Lautlosen', kind: 'Isolationisten', color: '#9aa7b8',
-    desc: 'Niemand hat sie je gesehen. Ihre Grenzbojen senden nur eine Bitte: weiterfliegen.',
-    hello: 'Eine Boje, älter als jede menschliche Stadt, erwacht und sendet ein einzelnes Symbol. ARGOS übersetzt es mit einiger Sicherheit als Durchfahrt gestattet, Aufenthalt nicht.',
+    id: 'silent', color: '#9aa7b8',
     temper: [0, 15, -40],
     likes: 'parts',
     guest: null,
     trade: [],
   },
   {
-    id: 'ael', name: 'Hüter von Ael', kind: 'Erben der Erbauer', color: '#5fd4e6',
-    desc: 'Sie bewachen die Ruinen eines älteren Volkes und behaupten, dessen Auftrag zu kennen.',
-    hello: 'Ein schlankes Schiff ohne erkennbare Triebwerke hält exakt Abstand. Die Botschaft ist kurz: Man habe das Aufreißen des Himmels bemerkt und sich gefragt, wer hindurchgefallen sei.',
+    id: 'ael', color: '#5fd4e6',
     temper: [20, 5, -30],
     likes: 'parts',
-    guest: { name: 'Lotsen der Hüter', size: 30, mods: { range: 0.2, survey: 0.3 }, text: 'Sprungreichweite +20 %, Erkundung +30 %' },
+    guest: { size: 30, mods: { range: 0.2, survey: 0.3 } },
     trade: [
       { give: { exotic: 6 }, get: { crystal: 200 } },
       { give: { parts: 60 }, get: { exotic: 6 } },
@@ -106,11 +92,11 @@ export const CIVS = [
 
 // Stufen des Verhältnisses (rel von -100 bis 100)
 export const REL_TIERS = [
-  { min: 60, id: 'ally', name: 'Verbündet', color: '#8fd67c' },
-  { min: 30, id: 'friend', name: 'Freundlich', color: '#5fd4e6' },
-  { min: -5, id: 'neutral', name: 'Neutral', color: '#b9c4d2' },
-  { min: -30, id: 'tense', name: 'Angespannt', color: '#f2a93b' },
-  { min: -101, id: 'hostile', name: 'Feindselig', color: '#ef5d4f' },
+  { min: 60, id: 'ally', color: '#8fd67c' },
+  { min: 30, id: 'friend', color: '#5fd4e6' },
+  { min: -5, id: 'neutral', color: '#b9c4d2' },
+  { min: -30, id: 'tense', color: '#f2a93b' },
+  { min: -101, id: 'hostile', color: '#ef5d4f' },
 ];
 
 export const relTier = (rel) => REL_TIERS.find((t) => rel >= t.min);

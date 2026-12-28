@@ -1,6 +1,8 @@
-// Logbuch: Missionsziele und Chronik.
+// Logbuch: Missionsziele und Chronik. Einträge werden erst hier übersetzt,
+// erscheinen also immer in der gewählten Sprache.
 
-import { h, icon, dateText } from './dom.js';
+import { h, fill, icon, dateText } from './dom.js';
+import { t, tx, has } from '../i18n/index.js';
 import { OBJECTIVES, currentObjective } from '../sim/quest.js';
 
 export function createLogView(app) {
@@ -11,20 +13,20 @@ export function createLogView(app) {
     if (!state) return;
     const cur = currentObjective(state);
     const top = el.scrollTop;
-    el.replaceChildren(
-      h('div.page-head', h('div', h('h2', 'Logbuch'), h('p.note', `Leitfeuer-Fragmente an Bord: ${state.quest.frags.length} von 5.`))),
+    fill(el,
+      h('div.page-head', h('div', h('h2', t('ui.nav.log')), h('p.note', t('ui.log.frags', { n: state.quest.frags.length })))),
       h('div.log-cols',
-        h('div', h('h3.sec', 'Missionsziele'),
+        h('div', h('h3.sec', t('ui.log.objectives')),
           h('ol.objectives', OBJECTIVES.map((o) => {
             const done = state.quest.done[o.id];
             return h('li', { class: done ? 'done' : o === cur ? 'current' : '' },
               h('span.obj-mark', done ? icon('check', 16) : null),
-              h('div', h('b', o.text), !done && o === cur && o.hint ? h('p.note', o.hint) : null, done ? h('p.sub', `Tag ${done}`) : null));
+              h('div', h('b', t(`obj.${o.id}`)), !done && o === cur && has(`obj.${o.id}.hint`) ? h('p.note', t(`obj.${o.id}.hint`)) : null, done ? h('p.sub', t('ui.day', { n: done })) : null));
           }))),
-        h('div', h('h3.sec', 'Chronik'),
+        h('div', h('h3.sec', t('ui.log.chronicle')),
           state.log.length ? h('ul.log', state.log.map((e) => h('li', { class: `k-${e.k}` },
-            h('time', `Tag ${e.d + 1} · ${dateText(e.d)}`), h('p', e.t))))
-            : h('p.note.dim', 'Noch keine Einträge.'))));
+            h('time', `${t('ui.day', { n: e.d + 1 })} · ${dateText(e.d)}`), h('p', tx(e)))))
+            : h('p.note.dim', t('ui.log.empty')))));
     el.scrollTop = top;
   }
 

@@ -11,27 +11,27 @@ const CELL = 250;
 const TAU = Math.PI * 2;
 
 export const STAR_CLASSES = [
-  { k: 'M', name: 'Roter Zwerg', color: '#ff8a5c', w: 36, planets: [1, 5], size: 0.8 },
-  { k: 'K', name: 'Oranger Zwerg', color: '#ffb574', w: 20, planets: [2, 7], size: 0.9 },
-  { k: 'G', name: 'Gelber Zwerg', color: '#ffe9a8', w: 15, planets: [3, 8], size: 1.0 },
-  { k: 'F', name: 'Gelbweißer Stern', color: '#fff6e0', w: 10, planets: [2, 7], size: 1.1 },
-  { k: 'A', name: 'Weißer Stern', color: '#dbe7ff', w: 7, planets: [1, 6], size: 1.25 },
-  { k: 'B', name: 'Blauer Riese', color: '#a9c4ff', w: 4, planets: [0, 4], size: 1.5 },
-  { k: 'N', name: 'Neutronenstern', color: '#c9a6ff', w: 2, planets: [0, 3], size: 0.7 },
-  { k: 'X', name: 'Schwarzes Loch', color: '#8f6bff', w: 1, planets: [0, 2], size: 1.3 },
+  { k: 'M', color: '#ff8a5c', w: 36, planets: [1, 5], size: 0.8 },
+  { k: 'K', color: '#ffb574', w: 20, planets: [2, 7], size: 0.9 },
+  { k: 'G', color: '#ffe9a8', w: 15, planets: [3, 8], size: 1.0 },
+  { k: 'F', color: '#fff6e0', w: 10, planets: [2, 7], size: 1.1 },
+  { k: 'A', color: '#dbe7ff', w: 7, planets: [1, 6], size: 1.25 },
+  { k: 'B', color: '#a9c4ff', w: 4, planets: [0, 4], size: 1.5 },
+  { k: 'N', color: '#c9a6ff', w: 2, planets: [0, 3], size: 0.7 },
+  { k: 'X', color: '#8f6bff', w: 1, planets: [0, 2], size: 1.3 },
 ];
 
 // dep: Ressource → [Wahrscheinlichkeit, min, max]
 export const PLANET_TYPES = {
-  lava: { name: 'Lavawelt', size: 0.5, colors: ['#ff8a3c', '#7a1f0a'], dep: { ore: [0.9, 600, 2600], crystal: [0.25, 100, 500] } },
-  rock: { name: 'Gesteinsplanet', size: 0.5, colors: ['#b59a82', '#4c3b30'], dep: { ore: [0.75, 400, 1800], crystal: [0.35, 150, 700] } },
-  barren: { name: 'Ödwelt', size: 0.4, colors: ['#9a9a9a', '#3a3a3f'], dep: { ore: [0.5, 200, 900] } },
-  desert: { name: 'Wüstenwelt', size: 0.55, colors: ['#e3b877', '#7a4d22'], dep: { crystal: [0.65, 300, 1400], ore: [0.4, 200, 900] } },
-  terran: { name: 'Gartenwelt', size: 0.6, colors: ['#6fbf8f', '#1f5a72'], dep: { supplies: [0.9, 500, 2500], gas: [0.3, 200, 600] } },
-  ocean: { name: 'Ozeanwelt', size: 0.6, colors: ['#5aa9e6', '#143a6b'], dep: { gas: [0.8, 500, 2000], supplies: [0.6, 300, 1500] } },
-  ice: { name: 'Eiswelt', size: 0.5, colors: ['#d7ecff', '#5f86a8'], dep: { gas: [0.7, 400, 1600], crystal: [0.4, 200, 900] } },
-  gas: { name: 'Gasriese', size: 1.0, colors: ['#e2b98a', '#7a5a8a'], dep: { gas: [1, 1500, 6000] } },
-  belt: { name: 'Asteroidengürtel', size: 0.3, colors: ['#a59b8c', '#4a443c'], dep: { ore: [0.9, 500, 2200], crystal: [0.5, 200, 1000] } },
+  lava: { size: 0.5, colors: ['#ff8a3c', '#7a1f0a'], dep: { ore: [0.9, 600, 2600], crystal: [0.25, 100, 500] } },
+  rock: { size: 0.5, colors: ['#b59a82', '#4c3b30'], dep: { ore: [0.75, 400, 1800], crystal: [0.35, 150, 700] } },
+  barren: { size: 0.4, colors: ['#9a9a9a', '#3a3a3f'], dep: { ore: [0.5, 200, 900] } },
+  desert: { size: 0.55, colors: ['#e3b877', '#7a4d22'], dep: { crystal: [0.65, 300, 1400], ore: [0.4, 200, 900] } },
+  terran: { size: 0.6, colors: ['#6fbf8f', '#1f5a72'], dep: { supplies: [0.9, 500, 2500], gas: [0.3, 200, 600] } },
+  ocean: { size: 0.6, colors: ['#5aa9e6', '#143a6b'], dep: { gas: [0.8, 500, 2000], supplies: [0.6, 300, 1500] } },
+  ice: { size: 0.5, colors: ['#d7ecff', '#5f86a8'], dep: { gas: [0.7, 400, 1600], crystal: [0.4, 200, 900] } },
+  gas: { size: 1.0, colors: ['#e2b98a', '#7a5a8a'], dep: { gas: [1, 1500, 6000] } },
+  belt: { size: 0.3, colors: ['#a59b8c', '#4a443c'], dep: { ore: [0.9, 500, 2200], crystal: [0.5, 200, 1000] } },
 };
 
 const ZONES = [
@@ -41,13 +41,13 @@ const ZONES = [
 ];
 
 export const ANOMALY_TYPES = {
-  artifact: { name: 'Artefakt', days: 4 },
-  derelict: { name: 'Wrack', days: 3 },
-  ruins: { name: 'Ruinen', days: 5 },
-  signal: { name: 'Fremdes Signal', days: 2 },
-  hazard: { name: 'Unbekannter Kontakt', days: 1 },
-  beacon: { name: 'Leitfeuer der Erbauer', days: 6 },
-  gate: { name: 'Das Tor', days: 2 },
+  artifact: { days: 4 },
+  derelict: { days: 3 },
+  ruins: { days: 5 },
+  signal: { days: 2 },
+  hazard: { days: 1 },
+  beacon: { days: 6 },
+  gate: { days: 2 },
 };
 
 const SYL_A = ['Ka', 'Ve', 'Tor', 'An', 'Shi', 'Mer', 'Ol', 'Dra', 'Xi', 'Bel', 'Ny', 'Zha', 'Ko', 'Ar', 'Ely', 'Um', 'Tre', 'Sa', 'Vor', 'Ix', 'Ha', 'Qu', 'Rho', 'Ae', 'Os', 'Ith', 'Lu', 'Pha', 'Gor', 'Cy'];
@@ -56,7 +56,7 @@ const SYL_C = ['a', 'is', 'on', 'ar', 'us', 'eth', 'ia', 'or', 'um', 'yx', 'en',
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 export function starName(g, i) {
-  if (i === g.gate) return 'Das Auge';
+  if (i === g.gate) return 'Oculus';
   const r = mulberry32(hash32(g.seed ^ 0x51ab, i));
   if (r() < 0.22) return `${pick(r, ['HV', 'KX', 'TR', 'GL', 'NC', 'VS'])}-${1000 + Math.floor(r() * 9000)}`;
   let n = pick(r, SYL_A) + (r() < 0.6 ? pick(r, SYL_B) : '') + pick(r, SYL_C);
@@ -277,4 +277,15 @@ export function depositLeft(sys, saved, p, res) {
   let total = planet.dep[res] || 0;
   if (saved && saved.s >= 2) total += planet.hidden[res] || 0;
   return Math.max(0, total - ((saved && saved.m[`${p}.${res}`]) || 0));
+}
+
+/**
+ * Piratenaktivität eines Systems (0 … 0,45). Fest pro Stern, damit Sonden
+ * und Fernscans sie melden können. Besiedelter Raum wird patrouilliert.
+ */
+export function pirateActivity(g, i) {
+  if (i === g.start || i === g.beacons[0] || i === g.gate) return 0;
+  if (g.civOf[i] >= 0) return 0.02;
+  const h = hash32(g.seed ^ 0x9e3779b1, i) / 4294967296;
+  return h < 0.55 ? 0.03 : 0.08 + (h - 0.55) * 0.8;
 }

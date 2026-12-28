@@ -5,7 +5,6 @@
 
 import { iconSVG } from './dom.js';
 import { describePortrait } from './portrait.js';
-import { POSTS } from '../data/crew.js';
 
 let manifest = {};
 let style = {
@@ -32,9 +31,10 @@ export function artURL(key) {
 
 /** Fertiger Prompt für ein Offiziersporträt im Spielstil (für Gemini u. a.). */
 export function portraitPrompt(officer) {
-  const post = POSTS.find((p) => p.id === officer.post);
-  const colour = { co: 'amber gold', xo: 'pale gold', eng: 'orange', sci: 'cyan', tac: 'red', med: 'green' }[officer.post] || 'amber';
-  return `${style.prefix} ${style.portrait} Subject: ${describePortrait(officer.portrait)}. Role: ${post ? post.name : 'officer'} of a stranded carrier warship; shoulder boards in ${colour}. Aspect ratio 4:5.`;
+  const colour = { co: 'amber gold', xo: 'pale gold', eng: 'orange', sci: 'cyan', tac: 'red', med: 'green', cag: 'teal', ops: 'bronze', env: 'pale gold', cyb: 'violet' }[officer.post] || 'steel grey';
+  const role = { co: 'commanding officer', xo: 'executive officer', eng: 'chief engineer', sci: 'science officer', tac: 'tactical officer', med: 'chief medical officer',
+    cag: 'fighter wing commander', ops: 'operations officer', env: 'diplomatic envoy', cyb: 'head of cybernetics' }[officer.post] || 'staff officer';
+  return `${style.prefix} ${style.portrait} Subject: ${describePortrait(officer.portrait)}. Role: ${role} of a stranded carrier warship; shoulder boards in ${colour}. Aspect ratio 4:5.`;
 }
 
 const SCENE_ICON = { intro: 'gate', artifact: 'artifact', derelict: 'derelict', ruins: 'ruins', signal: 'signal', hazard: 'hazard', beacon: 'beacon', gate: 'gate', crew: 'crew', civ: 'contacts' };
