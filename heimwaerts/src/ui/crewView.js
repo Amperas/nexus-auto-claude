@@ -137,4 +137,3 @@ export function createCrewView(app) {
 
   return { el, render, show: () => {}, reset: () => {} };
 }
-

@@ -24,7 +24,7 @@ Was hier geprüft wurde: Das Image wurde gebaut und gestartet, der Container mel
 
 ## 2. Code auf den Host holen
 
-Variante A, direkt aus dem Repository. Das Repository ist privat, der Host braucht also einen Zugang (Deploy Key oder Token).
+Variante A, direkt aus dem Repository. Ist das Repository privat, braucht der Host einen Zugang (Deploy Key oder Token).
 
 ```bash
 sudo mkdir -p /opt/heimwaerts-src && sudo chown "$USER": /opt/heimwaerts-src
