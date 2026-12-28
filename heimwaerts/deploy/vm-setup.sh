@@ -3,9 +3,7 @@
 # Code holen, Container bauen und starten. Mehrfach ausführbar: Ein zweiter
 # Lauf holt den neuesten Stand und baut den Container neu.
 #
-# STAND: Die Schritte „Code holen, Container bauen, starten, prüfen“ sind in
-# der Entwicklungsumgebung erprobt. Die Installation von Docker über die
-# Paketquelle von Docker wurde hier nicht auf einer echten Debian-VM geprüft.
+# STAND: Siehe die Tabelle „Was geprüft ist und was nicht“ in HOMELAB.md.
 #
 # Aufruf in der VM (als Benutzer mit sudo):
 #
@@ -30,25 +28,39 @@ die() { echo "FEHLER: $*" >&2; exit 1; }
 . /etc/os-release
 [ "${ID:-}" = "debian" ] || die "Dieses Skript ist für Debian gedacht (gefunden: ${ID:-unbekannt})."
 SUDO=""; [ "$(id -u)" = "0" ] || SUDO="sudo"
+# apt wartet bis zu fünf Minuten auf die Paketsperre, statt abzubrechen.
+APT="$SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300"
+
+# 0. Beim ersten Start einer Cloud-Init-VM laufen noch Paket-Updates.
+# Erst weitermachen, wenn Cloud-Init fertig ist.
+if command -v cloud-init >/dev/null; then
+  echo "Warte auf den Abschluss von Cloud-Init ..."
+  $SUDO cloud-init status --wait >/dev/null 2>&1 || true
+fi
 
 # 1. Docker aus der Paketquelle von Docker
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
-  $SUDO apt-get update
-  $SUDO apt-get install -y ca-certificates curl git
+  $APT update
+  $APT install -y ca-certificates curl git
   $SUDO install -m 0755 -d /etc/apt/keyrings
   $SUDO curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
   $SUDO chmod a+r /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian ${VERSION_CODENAME} stable" | $SUDO tee /etc/apt/sources.list.d/docker.list >/dev/null
-  $SUDO apt-get update
-  $SUDO apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin qemu-guest-agent
+  $APT update
+  $APT install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin qemu-guest-agent
   $SUDO systemctl enable --now docker
-  $SUDO systemctl enable --now qemu-guest-agent || true
+  $SUDO systemctl start qemu-guest-agent || true
 fi
-command -v git >/dev/null || $SUDO apt-get install -y git
+if ! command -v git >/dev/null || ! command -v curl >/dev/null; then $APT install -y git curl ca-certificates; fi
 
-# 2. Code holen oder aktualisieren
+# 2. Code holen oder aktualisieren. Git läuft als der Benutzer, der das Skript
+# startet (nicht über sudo), damit dessen Deploy-Schlüssel in ~/.ssh gilt.
+# Der Schlüssel des Git-Servers wird beim ersten Kontakt übernommen; ohne das
+# bliebe der Aufruf über ssh an der Rückfrage hängen.
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes}"
 if [ -d "$SRC/.git" ]; then
-  $SUDO git -C "$SRC" pull --ff-only
+  [ -O "$SRC" ] || die "$SRC gehört einem anderen Benutzer. Bitte als derselbe Benutzer wie beim ersten Lauf starten."
+  git -C "$SRC" pull --ff-only
 else
   [ -n "$REPO_URL" ] || die "REPO_URL fehlt (Adresse des Repositories)."
   $SUDO mkdir -p "$SRC"
